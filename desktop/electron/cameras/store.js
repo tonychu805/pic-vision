@@ -654,6 +654,17 @@ export function renameCamera(id, label) {
   return next.find((c) => c.id === id);
 }
 
+export function setAllowLowFpsRecording(id, on) {
+  const cameras = listCameras();
+  const camera = cameras.find((c) => c.id === id);
+  if (!camera) throw new Error("camera not found");
+  if (camera.connectionType === "sampleClip") throw new Error("A sample clip has no live stream to record");
+  const next = cameras.map((c) => c.id === id ? { ...c, allowLowFpsRecording: on === true } : c);
+  saveCameras(next);
+  notifyCamerasChanged();
+  return publicCamera(next.find((c) => c.id === id));
+}
+
 // Refreshes what a camera says it's streaming. Called from the heartbeat's
 // own connection check (cloud.js), which already talks to every camera --
 // so this both backfills cameras added before `profile` existed and notices

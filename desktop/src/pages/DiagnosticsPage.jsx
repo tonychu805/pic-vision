@@ -249,7 +249,7 @@ export default function DiagnosticsPage() {
                         c.width && c.height ? `${c.width}×${c.height}` : null,
                         c.fps ? `${formatFps(c.fps)} fps` : "frame rate unknown",
                         c.bitrateKbps ? `${(c.bitrateKbps / 1000).toFixed(1)} Mbps` : null,
-                        c.fpsLevel === "blocked" ? "too slow to record — needs at least 25 fps (30 is best)" : null,
+                        c.fpsLevel === "blocked" ? (c.lowFpsRecordingAllowed ? "recording allowed by camera setting; rally detection may miss rallies" : "too slow to record — needs at least 25 fps (30 is best)") : null,
                         c.fpsLevel === "low" ? "records, but rally detection works best at 30 fps" : null,
                       ]
                         .filter(Boolean)
@@ -257,12 +257,12 @@ export default function DiagnosticsPage() {
                 }
                 value={
                   !c.reachable ? (c.isSampleClip ? "File missing" : "Not answering")
-                  : c.fpsLevel === "blocked" ? "Frame rate too low"
+                  : c.fpsLevel === "blocked" ? (c.lowFpsRecordingAllowed ? "Low frame rate" : "Frame rate too low")
                   : c.fpsLevel === "low" ? "Low frame rate"
                   : c.isSampleClip ? "File ready"
                   : "Online"
                 }
-                tone={!c.reachable || c.fpsLevel === "blocked" ? "danger" : c.fpsLevel === "low" ? "warning" : "success"}
+                tone={!c.reachable || (c.fpsLevel === "blocked" && !c.lowFpsRecordingAllowed) ? "danger" : c.fpsLevel === "low" || c.fpsLevel === "blocked" ? "warning" : "success"}
               />
             ))
           )}

@@ -188,12 +188,14 @@ hour. Two deliberate choices there:
 If the check fails or nothing is published, the app says it couldn't check
 -- never that you're up to date.
 
-## Camera setup: 30fps is required, not advised
+## Camera setup: 30fps target
 
 Set every camera to **30 frames per second** in its own settings page before
-adding it here. This is enforced, not suggested: a camera below 30 fps is
-refused for both recording and calibration, with a message naming the
-camera's address and the setting to change.
+adding it here. The app warns at 25–29 fps and, by default, refuses recording
+and calibration below 25 fps. On a camera's detail page, **Allow recording
+when this camera falls below 25 fps** permits recording below that floor with
+a warning; calibration keeps the 25 fps floor. This setting is saved per
+camera and applies to console-started and resumed recordings as well.
 
 The reason is measured, not cautious (`EXPERIMENTS.md` 2026-09-06). The same
 five minutes of footage, differing only in frame rate:
@@ -210,13 +212,12 @@ ball moves twice as far between frames, so the tracker loses it more often
 and whole rallies fall below the "this is an exchange" bar.
 
 Left unchecked this fails silently: no error, just thinner reels and no
-reason given. Hence a refusal up front instead.
+reason given. The warnings and default refusal make the loss visible.
 
-30 is the rate every shipped detection constant was tuned at, so it's the
-requirement rather than a recommendation. The comparison carries a little
-slack — anything at or above 29 passes — so that 29.97 (NTSC, which means
-"30" in practice) and a slightly noisy measurement of a genuine 30 fps
-camera aren't false alarms. 25 fps and below is refused.
+30 is the rate every shipped detection constant was tuned at. The comparison
+carries a little slack — anything at or above 29 passes — so that 29.97
+(NTSC, which means "30" in practice) and a slightly noisy measurement of a
+genuine 30 fps camera aren't false alarms.
 
 ## What this app does not do
 

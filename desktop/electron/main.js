@@ -13,6 +13,7 @@ import {
   addCamera,
   removeCamera,
   renameCamera,
+  setAllowLowFpsRecording,
   updateCameraCredentials, updateCameraAddress,
   testConnection,
   probeRtspFallback,
@@ -283,6 +284,9 @@ function registerCameraHandlers() {
   });
   ipcMain.handle("cameras:addRtsp", async (_event, config) => {
     return publicCamera(await addCameraViaRtsp(config));
+  });
+  ipcMain.handle("cameras:setAllowLowFpsRecording", async (_event, id, on) => {
+    return setAllowLowFpsRecording(id, on);
   });
   ipcMain.handle("cameras:parseRtspUrl", async (_event, raw, fallbackUsername, fallbackPassword) => {
     return parseRtspUrl(raw, fallbackUsername, fallbackPassword);

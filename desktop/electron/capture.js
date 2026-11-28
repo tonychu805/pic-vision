@@ -506,11 +506,10 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, t
 // session, one link.
 export function startRecording(camera, { resumeInto = null } = {}) {
   if (active.has(camera.id)) throw new Error("Already recording this camera");
-  // Refuse rather than record footage the pipeline can't get rallies out
-  // of -- a low frame rate halves detection and would otherwise fail
-  // silently, hours later, as a thin reel with no explanation. Between the
-  // soft and hard floors it records, and the warning travels with the result.
-  const frameRateWarning = assertUsableFrameRate(camera);
+  // A low frame rate halves detection, so refuse below 25 fps by default.
+  // The operator may enable a per-camera recording override; either low-fps
+  // case returns a warning that travels with the recording result.
+  const frameRateWarning = assertUsableFrameRate(camera, { recording: true });
   if (frameRateWarning) logEvent("recording_low_fps", frameRateWarning);
 
   const outDir = resumeInto ?? path.join(cameraRecordingsDir(camera), new Date().toISOString().replace(/[:.]/g, "-"));

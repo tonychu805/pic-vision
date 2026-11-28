@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("cameraAPI", {
   add: (config) => ipcRenderer.invoke("cameras:add", config),
   remove: (id) => ipcRenderer.invoke("cameras:remove", id),
   rename: (id, label) => ipcRenderer.invoke("cameras:rename", id, label),
+  setAllowLowFpsRecording: (id, on) => ipcRenderer.invoke("cameras:setAllowLowFpsRecording", id, on),
   updateCredentials: (id, username, password) =>
     ipcRenderer.invoke("cameras:updateCredentials", id, username, password),
   updateAddress: (id, hostname, port) => ipcRenderer.invoke("cameras:updateAddress", id, hostname, port),

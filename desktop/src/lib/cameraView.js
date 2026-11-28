@@ -172,7 +172,7 @@ export function deviceDetail(device) {
  * What a camera that answers is actually ready for (2026-09-29).
  *
  * The list used to say "Online" for any camera it could reach -- including
- * one whose frame rate is too low to record at all, and without saying which
+ * one whose frame rate is too low to record by default, and without saying which
  * camera was recording or still needed calibrating. The list is the home
  * screen; "can I reach it?" is the wrong question for it to answer.
  *
@@ -183,7 +183,9 @@ export function deviceDetail(device) {
 export function readiness(camera) {
   const fps = frameRateLevel(camera);
   if (camera.isRecording) return { label: "Recording", tagClass: "tag tag-accent" };
-  if (fps === "blocked") return { label: "Frame rate too low", tagClass: "tag tag-danger" };
+  if (fps === "blocked") return camera.allowLowFpsRecording === true
+    ? { label: "Low frame rate", tagClass: "tag tag-warning" }
+    : { label: "Frame rate too low", tagClass: "tag tag-danger" };
   if (camera.calibrationKnown && !camera.isCalibrated) return { label: "Needs calibration", tagClass: "tag tag-warning" };
   if (fps === "low") return { label: "Low frame rate", tagClass: "tag tag-warning" };
   if (!camera.calibrationKnown) return { label: STATE_META.ok.label, tagClass: STATE_META.ok.tagClass };

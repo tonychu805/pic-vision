@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { cleanIpcError } from "../lib/ipcError.js";
-import { frameRateLevel, frameRateProblem, frameRateWarning } from "../../electron/cameras/frameRate.js";
+import { frameRateLevel, frameRateProblem, frameRateWarning, lowFpsRecordingWarning } from "../../electron/cameras/frameRate.js";
 import { cardVisuals, detailPanels } from "../lib/cameraView.js";
 
 function formatElapsed(startedAt) {
@@ -160,10 +160,9 @@ function ConsolePointer() {
   );
 }
 
-// The one camera setting that stops everything working (ADR-087). Shown
-// here rather than only in the collapsed "Streams" detail panel, because a
-// camera below the floor is refused for both recording and calibration and
-// the venue needs to know why without going looking.
+// The frame-rate gate is shown here rather than only in the collapsed
+// "Streams" panel, so a venue sees the low-rate warning and whether its
+// recording override is enabled.
 //
 // Reads electron/cameras/frameRate.js itself -- the actual gate -- rather
 // than a copy of its thresholds (2026-09-29). The copy that lived here still
@@ -184,13 +183,43 @@ function FrameRateWarning({ camera }) {
     );
   }
   const blocked = level === "blocked";
+  const recordingAllowed = blocked && camera.allowLowFpsRecording === true;
   return (
-    <div className={`notice ${blocked ? "notice-danger" : "notice-warning"}`} style={{ marginBottom: 10 }}>
-      <i className="ph ph-warning" style={{ fontSize: 15, color: blocked ? "var(--color-danger)" : "var(--color-warning)", flex: "none", marginTop: 1 }} />
+    <div className={`notice ${blocked && !recordingAllowed ? "notice-danger" : "notice-warning"}`} style={{ marginBottom: 10 }}>
+      <i className="ph ph-warning" style={{ fontSize: 15, color: blocked && !recordingAllowed ? "var(--color-danger)" : "var(--color-warning)", flex: "none", marginTop: 1 }} />
       <span>
-        {blocked && <b>Recording and calibration are turned off for this camera. </b>}
-        {blocked ? frameRateProblem(camera) : frameRateWarning(camera)}
+        {blocked && <b>{recordingAllowed ? "Recording is allowed; calibration remains unavailable below 25 fps. " : "Recording and calibration are turned off for this camera. "}</b>}
+        {recordingAllowed ? lowFpsRecordingWarning(camera) : blocked ? frameRateProblem(camera) : frameRateWarning(camera)}
       </span>
+    </div>
+  );
+}
+
+function LowFpsRecordingOption({ camera, onUpdated }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const change = async (on) => {
+    setSaving(true);
+    setError("");
+    try {
+      const updated = await window.cameraAPI.setAllowLowFpsRecording(camera.id, on);
+      onUpdated?.(updated);
+    } catch (err) {
+      setError(cleanIpcError(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: "var(--fs-body)", cursor: "pointer" }}>
+        <input type="checkbox" checked={camera.allowLowFpsRecording === true} disabled={saving} onChange={(e) => change(e.target.checked)} style={{ marginTop: 3 }} />
+        <span>Allow recording when this camera falls below 25 fps</span>
+      </label>
+      <p className="text-3" style={{ fontSize: "var(--fs-fine)", margin: "4px 0 0 22px" }}>
+        Recording can continue, but rally detection may miss more rallies. Calibration still requires at least 25 fps.
+      </p>
+      {error && <p style={{ color: "var(--color-danger)", fontSize: "var(--fs-fine)", margin: "4px 0 0 22px" }}>{error}</p>}
     </div>
   );
 }
@@ -474,6 +503,7 @@ function CloudPipelineControl({ camera, onCameraUpdated }) {
         </button>
       </div>
       <FrameRateWarning camera={camera} />
+      {!isSampleClip(camera) && <LowFpsRecordingOption camera={camera} onUpdated={onCameraUpdated} />}
       <CalibrationControl camera={camera} />
       {retention && (retention.waitingAfterEndOfDay || retention.waitingForReel || retention.deletesAt || retention.recording) && (
         <p className="text-3" style={{ fontSize: "var(--fs-fine)", margin: "10px 0 0" }}>

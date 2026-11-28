@@ -20,6 +20,12 @@ test("a camera too slow to record says so, even though it answers", () => {
   assert.equal(readiness(cam({ profile: { measuredFps: 15 } })).label, "Frame rate too low");
 });
 
+test("a camera allowed to record below 25 fps shows a warning, not a refusal", () => {
+  const status = readiness(cam({ profile: { measuredFps: 15 }, allowLowFpsRecording: true }));
+  assert.equal(status.label, "Low frame rate");
+  assert.equal(status.tagClass, "tag tag-warning");
+});
+
 test("one the console hasn't calibrated says Needs calibration", () => {
   assert.equal(readiness(cam({ isCalibrated: false })).label, "Needs calibration");
 });

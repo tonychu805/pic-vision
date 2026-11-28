@@ -78,7 +78,8 @@ export function formatFps(v) {
 
 /**
  * The one reading of the rule every screen shows (2026-09-29):
- *   'blocked' -- below the hard floor: recording and calibration refused
+ *   'blocked' -- below the hard floor: calibration refused, recording
+ *                refused unless the per-camera override is enabled
  *   'low'     -- records, with a warning
  *   'ok'
  *   'unknown' -- never measured, so not checked
@@ -150,10 +151,25 @@ export function frameRateWarning(camera) {
   );
 }
 
-// Throws below the hard floor; otherwise returns the soft warning (or null)
-// so the caller can log it and pass it back with its result.
-export function assertUsableFrameRate(camera) {
+// A deliberate recording override still tells the operator what was measured.
+// It does not apply to calibration, which keeps the original quality gate.
+export function lowFpsRecordingWarning(camera) {
+  const effective = effectiveFps(camera);
+  if (effective === null || effective >= BLOCK_BELOW_FPS) return null;
+  const label = camera?.label ?? "This camera";
+  const source = isNetworkShortfall(camera)
+    ? `${label} is set to ${formatFps(number(camera.profile.fps))} fps, but only about ${formatFps(effective)} fps are reaching this computer.`
+    : `${label} ${rateClause(camera, effective)}.`;
+  return `${source} Recording anyway because the low-frame-rate option is on. Rally detection may miss rallies below ${BLOCK_BELOW_FPS} fps.`;
+}
+
+// Throws below the hard floor unless this is recording and the per-camera
+// override is enabled. Returns a warning (or null) for the caller to log.
+export function assertUsableFrameRate(camera, { recording = false } = {}) {
   const problem = frameRateProblem(camera);
-  if (problem) throw new Error(problem);
+  if (problem) {
+    if (recording && camera?.allowLowFpsRecording === true) return lowFpsRecordingWarning(camera);
+    throw new Error(problem);
+  }
   return frameRateWarning(camera);
 }

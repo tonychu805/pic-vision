@@ -38,9 +38,9 @@ export async function takeCalibrationSnapshot(camera, atSec) {
 // storage. That also closes the "a live frame of someone's court sat in
 // /tmp indefinitely" gap that the old pending-snapshot map had to sweep.
 export async function grabAndUploadSnapshot(camera) {
-  // Same gate as recording: calibrating a camera that can't produce usable
-  // footage just wastes the operator's time clicking 14 points for a
-  // camera that will never yield decent reels. Better to say so first.
+  // Calibration keeps the 25 fps gate even when the operator has opted to
+  // record below it: clicking 14 court points on footage too sparse for
+  // reliable rally detection would waste the operator's time.
   const frameRateWarning = assertUsableFrameRate(camera);
   if (frameRateWarning) logEvent("calibration_low_fps", frameRateWarning);
   const snapshot = await takeCalibrationSnapshot(camera);

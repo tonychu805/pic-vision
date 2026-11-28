@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test, after } from "node:test";
 import { createServer } from "node:net";
-import { addCameraViaRtsp, updateCameraAddress, listCameras, isDifferentCamera, ADDRESS_ERRORS } from "./store.js";
+import { addCameraViaRtsp, updateCameraAddress, setAllowLowFpsRecording, listCameras, isDifferentCamera, ADDRESS_ERRORS } from "./store.js";
 
 const servers = [];
 function fakeCamera() {
@@ -59,6 +59,16 @@ test("an address another camera already uses is refused, naming that camera", as
   const first = await cameraAt(a, "Court 3");
   await cameraAt(b, "Court 4");
   await assert.rejects(updateCameraAddress(first.id, "127.0.0.1", portOf(b)), { message: ADDRESS_ERRORS.taken("Court 4") });
+});
+
+test("the low-fps recording choice is saved per camera and can be switched off", async () => {
+  const home = await fakeCamera();
+  const camera = await cameraAt(home, "Court 5");
+  assert.equal(camera.allowLowFpsRecording, undefined);
+  assert.equal(setAllowLowFpsRecording(camera.id, true).allowLowFpsRecording, true);
+  assert.equal(listCameras().find((c) => c.id === camera.id).allowLowFpsRecording, true);
+  assert.equal(setAllowLowFpsRecording(camera.id, false).allowLowFpsRecording, false);
+  assert.equal(listCameras().find((c) => c.id === camera.id).allowLowFpsRecording, false);
 });
 
 test("a different serial number means a different camera", () => {
