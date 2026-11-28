@@ -27,6 +27,9 @@ let current = null; // { proc, server, clients: Set<res> }
 function broadcastFrame(clients, frame) {
   const head = `--${BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`;
   for (const res of clients) {
+    // A slow renderer should see the newest frame when it catches up, not
+    // build an ever-growing queue of old JPEGs and fall further behind.
+    if (res.writableNeedDrain) continue;
     res.write(head);
     res.write(frame);
     res.write("\r\n");
@@ -40,9 +43,13 @@ export async function startLiveView(camera) {
   const proc = spawn(FFMPEG, [
     "-rtsp_transport", rtspTransportFor(camera),
     "-i", url,
+    // The popup is at most 720px wide. Encoding every 4K source frame as
+    // a full-size JPEG cost about five CPU cores on a real 4K feed and
+    // made the preview lag. Keep the source and recordings at full quality;
+    // shrink only this disposable preview before JPEG encoding.
+    "-vf", "fps=15,scale=1280:-2:flags=fast_bilinear",
     "-f", "mjpeg",
-    "-q:v", "5",
-    "-r", "10",
+    "-q:v", "6",
     "-",
   ], { stdio: ["ignore", "pipe", "pipe"] });
 
