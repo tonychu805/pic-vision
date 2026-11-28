@@ -13,7 +13,7 @@ import { app } from "electron";
 import Store from "electron-store";
 import { listCameras, testConnection, setCameraProfile, onCamerasChanged } from "./cameras/store.js";
 import { classifyProbeError, describeProbeState } from "./cameras/probeResult.js";
-import { isRecording, listRecordings, startRecording, stopRecording, measureStreamFps, measureStreamProfile, authenticatedStreamUri, activeOutDir, uploadDirFor, newestSegment, cleanUpOrphanedRecordings } from "./capture.js";
+import { isRecording, listRecordings, startRecording, stopRecording, measureStreamFps, measureStreamProfile, authenticatedStreamUri, rtspTransportFor, activeOutDir, uploadDirFor, newestSegment, cleanUpOrphanedRecordings } from "./capture.js";
 import { getAutoSplitMinutes, makeDueParts, unsentParts, partSessionId, serialized, writeSessionMeta, readSessionMeta, stopTargets, startMatchesCurrent, listParts, SEGMENT_RE, SEGMENT_MINUTES, sessionEndReport } from "./autoSplit.js";
 import { processPendingHighResFetches } from "./highResFetch.js";
 import { grabAndUploadSnapshot } from "./calibration.js";
@@ -264,7 +264,7 @@ async function refreshMeasuredProfile(camera) {
 
   measuringNow.add(camera.id);
   try {
-    const measured = await measureStreamProfile(source);
+    const measured = await measureStreamProfile(source, { transport: rtspTransportFor(camera) });
     if (!measured) return;
     const { fps, ...rest } = measured;
     // An ONVIF camera already reported codec/resolution/bitrate, and those

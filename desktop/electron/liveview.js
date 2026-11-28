@@ -15,7 +15,7 @@
 // so frames are split by hand on JPEG SOI/EOI markers (0xFFD8/0xFFD9).
 import { spawn } from "node:child_process";
 import http from "node:http";
-import { authenticatedStreamUri } from "./capture.js";
+import { authenticatedStreamUri, rtspTransportFor } from "./capture.js";
 import { FFMPEG } from "./binaries.js";
 
 const BOUNDARY = "picvisionlive";
@@ -38,7 +38,7 @@ export async function startLiveView(camera) {
 
   const url = authenticatedStreamUri(camera);
   const proc = spawn(FFMPEG, [
-    "-rtsp_transport", "tcp",
+    "-rtsp_transport", rtspTransportFor(camera),
     "-i", url,
     "-f", "mjpeg",
     "-q:v", "5",

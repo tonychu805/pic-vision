@@ -118,6 +118,10 @@ export function authenticatedSubStreamUri(camera) {
   return authenticatedUri(camera.subStreamUri, camera);
 }
 
+export function rtspTransportFor(camera) {
+  return camera.rtspTransport === "udp" ? "udp" : "tcp";
+}
+
 // Grabs one still frame from the *live* stream for calibration.js's
 // take-a-snapshot-and-click-points flow -- deliberately not a frame pulled
 // from a past recording, since the point is to calibrate against what the
@@ -142,7 +146,7 @@ const outstandingSnapshots = new Set();
 export function grabSnapshot(camera) {
   const url = authenticatedStreamUri(camera);
   const outPath = path.join(os.tmpdir(), `pic-vision-snapshot-${camera.id}-${Date.now()}.png`);
-  const args = ["-y", "-rtsp_transport", "tcp", "-i", url, "-frames:v", "1", "-f", "image2", outPath];
+  const args = ["-y", "-rtsp_transport", rtspTransportFor(camera), "-i", url, "-frames:v", "1", "-f", "image2", outPath];
   const proc = spawn(FFMPEG, args, { stdio: ["ignore", "ignore", "pipe"] });
   let stderrTail = "";
   proc.stderr.on("data", (chunk) => {
@@ -274,7 +278,7 @@ export function estimateFpsFromPacketTimes(times) {
 // Async, not spawnSync: this holds a live connection for several seconds
 // and the main process is single-threaded -- a sync version froze the whole
 // UI, window controls included, for the duration.
-export function measureStreamProfile(uri, { seconds = 5, timeoutMs = 20_000 } = {}) {
+export function measureStreamProfile(uri, { seconds = 5, timeoutMs = 20_000, transport = "tcp" } = {}) {
   const isLive = /^rtsps?:\/\//i.test(uri);
   return new Promise((resolve) => {
     const proc = spawn(FFPROBE, [
@@ -282,7 +286,7 @@ export function measureStreamProfile(uri, { seconds = 5, timeoutMs = 20_000 } = 
       // Only meaningful for a live stream. A finished recording or an
       // uploaded sample clip is a plain file -- no transport, and it reads
       // in milliseconds rather than holding a connection open.
-      ...(isLive ? ["-rtsp_transport", "tcp"] : []),
+      ...(isLive ? ["-rtsp_transport", transport] : []),
       "-i", uri,
       "-select_streams", "v:0",
       "-read_intervals", `%+${seconds}`,
@@ -416,7 +420,7 @@ export function nextSegmentNumber(fileNames) {
 // dual-stream camera (Stage 1 of the dual-stream plan) runs this twice
 // concurrently, once per slot, against two different RTSP URLs from the
 // same physical camera.
-function spawnSegmenter(cameraId, slotName, url, slot) {
+function spawnSegmenter(cameraId, slotName, url, slot, transport = "tcp") {
   const start = nextSegmentNumber(existsSync(slot.outDir) ? readdirSync(slot.outDir) : []);
   // .mkv, not TECH_SPEC.md §1.2's literal .mp4 -- real bug caught by
   // actually running this against a real camera (2026-09-01), not by
@@ -432,7 +436,7 @@ function spawnSegmenter(cameraId, slotName, url, slot) {
   // an artifact of the throwaway test script using .mp4; production has
   // always used .mkv, which doesn't have this limitation at all.)
   const args = [
-    "-rtsp_transport", "tcp",
+    "-rtsp_transport", transport,
     "-timeout", String(STREAM_TIMEOUT_US),
     "-i", url,
     "-use_wallclock_as_timestamps", "1",
@@ -467,7 +471,7 @@ function lastError(slot, code) {
 // the shared stopping/interruptions state across both slots of a
 // dual-stream camera; `slot` is the specific stream (main or sub) that
 // actually dropped.
-function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, attempt = 0) {
+function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, transport, attempt = 0) {
   if (record.stopping) return;
   if (attempt === 0) {
     record.interruptions += 1;
@@ -477,7 +481,7 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, a
   slot.retryTimer = setTimeout(() => {
     slot.retryTimer = null;
     if (record.stopping) return;
-    const proc = spawnSegmenter(cameraId, slotName, url, slot);
+    const proc = spawnSegmenter(cameraId, slotName, url, slot, transport);
     const healthy = setTimeout(() => {
       if (slot.proc === proc && !record.stopping) {
         logEvent("recording_resumed", `${cameraLabel} (${slotName}) is recording again`, slot.outDir);
@@ -489,8 +493,8 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, a
       if (slot.proc !== proc || record.stopping) return;
       // Ran a while, then dropped again: a new interruption. Died straight
       // away: the camera still isn't there -- keep trying, a bit slower.
-      if (Date.now() - startedAt >= RECONNECTED_AFTER_MS) reconnect(cameraId, slotName, url, slot, record, cameraLabel, lastError(slot, code), 0);
-      else reconnect(cameraId, slotName, url, slot, record, cameraLabel, lastError(slot, code), attempt + 1);
+      if (Date.now() - startedAt >= RECONNECTED_AFTER_MS) reconnect(cameraId, slotName, url, slot, record, cameraLabel, lastError(slot, code), transport, 0);
+      else reconnect(cameraId, slotName, url, slot, record, cameraLabel, lastError(slot, code), transport, attempt + 1);
     });
   }, reconnectDelayMs(attempt));
 }
@@ -532,7 +536,8 @@ export function startRecording(camera, { resumeInto = null } = {}) {
   const main = { proc: null, outDir, stderrTail: "", retryTimer: null };
   const sub = hasSubStream ? { proc: null, outDir: subOutDir, stderrTail: "", retryTimer: null } : null;
   const record = { main, sub, startedAt, stopping: false, interruptions: 0 };
-  const proc = spawnSegmenter(camera.id, "main", authenticatedStreamUri(camera), main);
+  const transport = rtspTransportFor(camera);
+  const proc = spawnSegmenter(camera.id, "main", authenticatedStreamUri(camera), main, transport);
   active.set(camera.id, record);
 
   // The sub-stream's own startup/reconnect handling is deliberately
@@ -544,10 +549,10 @@ export function startRecording(camera, { resumeInto = null } = {}) {
   // high-res re-upload is a degraded outcome, not a failed recording.
   if (hasSubStream) {
     const subUrl = authenticatedSubStreamUri(camera);
-    const subProc = spawnSegmenter(camera.id, "sub", subUrl, sub);
+    const subProc = spawnSegmenter(camera.id, "sub", subUrl, sub, transport);
     subProc.on("exit", (code) => {
       if (sub.proc !== subProc || record.stopping) return;
-      reconnect(camera.id, "sub", subUrl, sub, record, camera.label, lastError(sub, code));
+      reconnect(camera.id, "sub", subUrl, sub, record, camera.label, lastError(sub, code), transport);
     });
   }
 
@@ -564,7 +569,7 @@ export function startRecording(camera, { resumeInto = null } = {}) {
       if (main.proc !== proc || record.stopping) return; // stopRecording's own SIGINT, or already replaced
       if (started) {
         // Dropped mid-recording: reconnect, same folder, same session.
-        reconnect(camera.id, "main", authenticatedStreamUri(camera), main, record, camera.label, lastError(main, code));
+        reconnect(camera.id, "main", authenticatedStreamUri(camera), main, record, camera.label, lastError(main, code), transport);
         return;
       }
       // Died before the grace period: a real start failure (bad address,

@@ -332,6 +332,10 @@ function streamProfile(cam) {
 // here, so the measured rate lands in `measuredFps` and `fps` stays null.
 async function rtspProfile(uri) {
   const measured = await measureStreamProfile(uri);
+  return profileFromMeasurement(measured);
+}
+
+function profileFromMeasurement(measured) {
   if (!measured) return { codec: null, width: null, height: null, fps: null, measuredFps: null, bitrateKbps: null };
   const { fps, ...rest } = measured;
   return { ...rest, fps: null, measuredFps: fps };
@@ -731,6 +735,15 @@ export async function addCameraViaRtsp({ label, hostname, port, path, username, 
   if (existing) return existing;
   await describeRtspStream({ hostname, port, path, username, password }); // throws if not real
   const streamUri = `rtsp://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${hostname}:${port}${path}`;
+  // Some RTSP servers offer video over UDP but never complete TCP SETUP.
+  // Probe actual packets before saving the transport, so recording, live
+  // view, snapshots and later diagnostics all use the working one.
+  let rtspTransport = "tcp";
+  let measured = await measureStreamProfile(streamUri, { timeoutMs: 8_000 });
+  if (!measured) {
+    measured = await measureStreamProfile(streamUri, { transport: "udp", timeoutMs: 8_000 });
+    if (measured) rtspTransport = "udp";
+  }
   const vendors = vendorsForIps([hostname]);
   const vendor = vendors[hostname] ?? null;
   const camera = {
@@ -746,6 +759,7 @@ export async function addCameraViaRtsp({ label, hostname, port, path, username, 
     serialNumber: null,
     firmwareVersion: null,
     streamUri: streamUri,
+    rtspTransport,
     // An RTSP-added camera never went through ONVIF, so nothing else knows
     // its codec, resolution, frame rate or bitrate -- all of it comes from
     // sampling the stream (ADR-087). Without this it would show nothing and
@@ -753,7 +767,7 @@ export async function addCameraViaRtsp({ label, hostname, port, path, username, 
     // 15fps unnoticed. `fps` deliberately stays null: this is what the
     // camera is *sending*, not what it is *set* to, so the guard can't
     // claim the settings are fine and blame the network instead.
-    profile: await rtspProfile(streamUri),
+    profile: profileFromMeasurement(measured),
     connectionType: "rtsp",
     addedAt: new Date().toISOString(),
   };

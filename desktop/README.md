@@ -493,6 +493,11 @@ shown there is fabricated:
   blank -- real end-to-end result on the BC510: added and streaming,
   same friction as a normal attempt (IP + username + password), zero
   manual path entry needed.
+  For a camera added through RTSP, the app now measures actual video packets
+  over TCP first and tries UDP if TCP produces none. It saves the working
+  transport with the camera and uses it for recording, live view, snapshots,
+  and later stream measurements. UDP can lose packets on a busy network;
+  the existing measured-frame-rate guard still applies.
 - **Connect & add** -- either ONVIF or the RTSP fallback path verifies
   before saving; only cameras that actually respond get saved.
   **Idempotent by hostname** (2026-09-01, real bug fix) --
