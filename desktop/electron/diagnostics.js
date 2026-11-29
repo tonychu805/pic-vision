@@ -78,6 +78,7 @@ export async function checkCameras() {
       // a 25fps camera merely "check fps" while its page said recording was
       // off -- two severities for one camera.
       fpsLevel: frameRateLevel(camera),
+      lowFpsRecordingAllowed: camera.allowLowFpsRecording === true,
       bitrateKbps: profile.bitrateKbps ?? null,
       measuredAt: profile.measuredAt ?? null,
     });

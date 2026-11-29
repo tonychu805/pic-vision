@@ -98,7 +98,8 @@ export function formatFps(v) {
 
 /**
  * The one reading of the rule every screen shows (2026-09-29):
- *   'blocked' -- below the hard floor: recording and calibration refused
+ *   'blocked' -- below the hard floor: calibration refused, recording
+ *                refused unless the per-camera override is enabled
  *   'low'     -- records, with a warning
  *   'ok'
  *   'unknown' -- never measured, so not checked
@@ -164,10 +165,25 @@ export function frameRateWarning(camera, tr = english) {
   return tr("fps.warn.settings", { label, best: MIN_FPS, clause: rateClause(camera, effective, tr) });
 }
 
-// Throws below the hard floor; otherwise returns the soft warning (or null)
-// so the caller can log it and pass it back with its result.
-export function assertUsableFrameRate(camera) {
+// A deliberate recording override still tells the operator what was measured.
+// It does not apply to calibration, which keeps the original quality gate.
+export function lowFpsRecordingWarning(camera, tr = english) {
+  const effective = effectiveFps(camera);
+  if (effective === null || effective >= BLOCK_BELOW_FPS) return null;
+  const label = camera?.label ?? tr("fps.thisCamera");
+  const source = isNetworkShortfall(camera)
+    ? tr("fps.allow.network", { label, configured: formatFps(number(camera.profile.fps)), effective: formatFps(effective) })
+    : tr("fps.allow.source", { label, clause: rateClause(camera, effective, tr) });
+  return tr("fps.allow.warning", { source, block: BLOCK_BELOW_FPS });
+}
+
+// Throws below the hard floor unless this is recording and the per-camera
+// override is enabled. Returns a warning (or null) for the caller to log.
+export function assertUsableFrameRate(camera, { recording = false } = {}) {
   const problem = frameRateProblem(camera);
-  if (problem) throw new Error(problem);
+  if (problem) {
+    if (recording && camera?.allowLowFpsRecording === true) return lowFpsRecordingWarning(camera);
+    throw new Error(problem);
+  }
   return frameRateWarning(camera);
 }

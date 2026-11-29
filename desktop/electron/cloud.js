@@ -13,7 +13,8 @@ import { app } from "electron";
 import Store from "electron-store";
 import { listCameras, testConnection, setCameraProfile, onCamerasChanged } from "./cameras/store.js";
 import { classifyProbeError, probeStateMsg } from "./cameras/probeResult.js";
-import { isRecording, listRecordings, startRecording, stopRecording, measureStreamFps, measureStreamProfile, authenticatedStreamUri, activeOutDir, uploadDirFor, newestSegment, cleanUpOrphanedRecordings } from "./capture.js";
+import { isRecording, listRecordings, startRecording, stopRecording, measureStreamFps, measureStreamProfile, authenticatedStreamUri, rtspTransportFor, activeOutDir, uploadDirFor, newestSegment, cleanUpOrphanedRecordings } from "./capture.js";
+import { ensureLocalProxySegments } from "./localProxy.js";
 import { getAutoSplitMinutes, makeDueParts, unsentParts, partSessionId, serialized, writeSessionMeta, readSessionMeta, stopTargets, startMatchesCurrent, listParts, SEGMENT_RE, SEGMENT_MINUTES, sessionEndReport, recentFinishedRecordings, RESEND_EVERY_MS } from "./autoSplit.js";
 import { processPendingHighResFetches } from "./highResFetch.js";
 import { grabAndUploadSnapshot } from "./calibration.js";
@@ -273,7 +274,7 @@ async function refreshMeasuredProfile(camera, { force = false } = {}) {
 
   measuringNow.add(camera.id);
   try {
-    const measured = await measureStreamProfile(source, { seconds: PROBE_SECONDS, timeoutMs: (PROBE_SECONDS + 15) * 1000 });
+    const measured = await measureStreamProfile(source, { seconds: PROBE_SECONDS, timeoutMs: (PROBE_SECONDS + 15) * 1000, transport: rtspTransportFor(camera) });
     if (!measured) return;
     const { fps, ...rest } = measured;
     // An ONVIF camera already reported codec/resolution/bitrate, and those
@@ -859,6 +860,8 @@ async function runCommand(command) {
     // every upload of this recording, whole or in parts, carries it back.
     try {
       writeSessionMeta(started.outDir, command.params);
+      const uploadDir = uploadDirFor(started.outDir);
+      if (uploadDir !== started.outDir) writeSessionMeta(uploadDir, command.params);
     } catch (err) {
       console.error(`[cloud] could not save the session for ${camera.label}: ${err.message}`);
     }
@@ -989,6 +992,7 @@ async function finishRecording(camera, outDir, { send }) {
   // outDir is always main's -- everything upload-related routes it through
   // uploadDirFor so a dual-stream camera's sub-stream (Stage 2), not its
   // full-res main, is what actually gets chunked/uploaded.
+  await ensureLocalProxySegments(outDir);
   const uploadDir = uploadDirFor(outDir);
   if (getAutoSplitMinutes() > 0) {
     await sendDueParts(camera, uploadDir, { stillRecording: false, flush: true });
@@ -1049,6 +1053,7 @@ export async function bookingEndTick(now = Date.now()) {
         forgetBookingRecording(note);
         continue;
       }
+      await ensureLocalProxySegments(note.outDir);
       // note.outDir is always main's. uploadDirFor resolves the directory
       // that's actually chunked/uploaded for it (a dual-stream camera's
       // sub-stream, Stage 2) -- every check below reads tracking state
@@ -1154,14 +1159,27 @@ function sendDueParts(camera, recordingDir, { stillRecording, flush }) {
 }
 
 /** Every recording in progress: send its parts that are due. Called on a timer from main.js. */
+let autoSplitTickRunning = false;
 export async function autoSplitTick() {
-  if (!getAutoSplitMinutes()) return;
-  for (const camera of listCameras()) {
-    if (camera.connectionType === "sampleClip") continue;
-    const dir = activeOutDir(camera.id);
-    // uploadDirFor: a dual-stream camera (Stage 2) auto-splits its
-    // sub-stream, not its full-res main -- main stays local-only.
-    if (dir) await sendDueParts(camera, uploadDirFor(dir), { stillRecording: true, flush: false }).catch((err) => console.error(`[autosplit] ${camera.label}: ${err.message}`));
+  if (autoSplitTickRunning) return;
+  autoSplitTickRunning = true;
+  try {
+    for (const camera of listCameras()) {
+      if (camera.connectionType === "sampleClip") continue;
+      const dir = activeOutDir(camera.id);
+      if (!dir) continue;
+      try {
+        // Make a 720p copy only from finalized main segments. This also
+        // runs when auto-split is off, so the work keeps pace with filming.
+        await ensureLocalProxySegments(dir, { stillRecording: true });
+        if (getAutoSplitMinutes()) await sendDueParts(camera, uploadDirFor(dir), { stillRecording: true, flush: false });
+      } catch (err) {
+        console.error(`[autosplit] ${camera.label}: ${err.message}`);
+        logEvent("recording_proxy_failed", `${camera.label}: couldn't prepare the 720p upload copy`, err.message);
+      }
+    }
+  } finally {
+    autoSplitTickRunning = false;
   }
   await resendStrandedParts().catch((err) => console.error(`[autosplit] resend sweep: ${err.message}`));
 }
@@ -1198,6 +1216,7 @@ export async function autoSplitSendNow(cameraId) {
   const dir = activeOutDir(cameraId);
   if (!dir) throw new Error(tm("main.parts.notRecording", { label: camera.label }));
   if (!getAutoSplitMinutes()) throw new Error(tm("main.parts.turnOn"));
+  await ensureLocalProxySegments(dir, { stillRecording: true });
   const sent = await sendDueParts(camera, uploadDirFor(dir), { stillRecording: true, flush: true });
   return { sent };
 }

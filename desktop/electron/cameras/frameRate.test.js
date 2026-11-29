@@ -1,7 +1,7 @@
 // Run with: npm test  (node's built-in runner, no dependency)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BLOCK_BELOW_FPS, MIN_FPS, WARN_BELOW_FPS, assertUsableFrameRate, effectiveFps, frameRateProblem, frameRateWarning , formatFps, frameRateLevel } from "./frameRate.js";
+import { BLOCK_BELOW_FPS, MIN_FPS, WARN_BELOW_FPS, assertUsableFrameRate, effectiveFps, frameRateProblem, frameRateWarning, lowFpsRecordingWarning, formatFps, frameRateLevel } from "./frameRate.js";
 
 const camera = (fps, extra = {}) => ({
   label: "Court 1",
@@ -91,6 +91,16 @@ test("assertUsableFrameRate throws below the hard floor and returns the warning 
   assert.equal(assertUsableFrameRate(camera(30)), null);
   assert.match(assertUsableFrameRate(camera(28)), /Recording anyway/);
   assert.throws(() => assertUsableFrameRate(camera(15)), /15 fps/);
+});
+
+test("a camera can opt into low-fps recording, with a warning, while calibration remains blocked", () => {
+  const slow = { ...camera(15), allowLowFpsRecording: true };
+  const warning = assertUsableFrameRate(slow, { recording: true });
+  assert.equal(warning, lowFpsRecordingWarning(slow));
+  assert.match(warning, /15 fps/);
+  assert.match(warning, /may miss rallies/);
+  assert.throws(() => assertUsableFrameRate(slow), /15 fps/);
+  assert.throws(() => assertUsableFrameRate({ ...slow, allowLowFpsRecording: false }, { recording: true }), /15 fps/);
 });
 
 test("a camera set to 30 but only 27 arriving is warned about the network, not the setting", () => {

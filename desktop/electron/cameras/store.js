@@ -371,6 +371,20 @@ function streamProfile(cam) {
 // here, so the measured rate lands in `measuredFps` and `fps` stays null.
 async function rtspProfile(uri) {
   const measured = await measureStreamProfile(uri);
+  return profileFromMeasurement(measured);
+}
+
+async function rtspCandidate(uri) {
+  let transport = "tcp";
+  let measured = await measureStreamProfile(uri, { timeoutMs: 8_000 });
+  if (!measured) {
+    measured = await measureStreamProfile(uri, { transport: "udp", timeoutMs: 8_000 });
+    if (measured) transport = "udp";
+  }
+  return { profile: profileFromMeasurement(measured), transport };
+}
+
+function profileFromMeasurement(measured) {
   if (!measured) return { codec: null, width: null, height: null, fps: null, measuredFps: null, bitrateKbps: null };
   const { fps, ...rest } = measured;
   return { ...rest, fps: null, measuredFps: fps };
@@ -695,6 +709,17 @@ export function renameCamera(id, label) {
   return next.find((c) => c.id === id);
 }
 
+export function setAllowLowFpsRecording(id, on) {
+  const cameras = listCameras();
+  const camera = cameras.find((c) => c.id === id);
+  if (!camera) throw new Error("camera not found");
+  if (camera.connectionType === "sampleClip") throw new Error("A sample clip has no live stream to record");
+  const next = cameras.map((c) => c.id === id ? { ...c, allowLowFpsRecording: on === true } : c);
+  saveCameras(next);
+  notifyCamerasChanged();
+  return publicCamera(next.find((c) => c.id === id));
+}
+
 // Refreshes what a camera says it's streaming. Called from the heartbeat's
 // own connection check (cloud.js), which already talks to every camera --
 // so this both backfills cameras added before `profile` existed and notices
@@ -813,7 +838,9 @@ export async function addCameraViaRtsp({ label, hostname, port, path, username, 
   // 15fps unnoticed. `fps` deliberately stays null: this is what the
   // camera is *sending*, not what it is *set* to, so the guard can't
   // claim the settings are fine and blame the network instead.
-  const mainCandidate = { streamUri, profile: await rtspProfile(streamUri) };
+  // Probe actual packets over TCP first, then UDP. Some cameras accept
+  // DESCRIBE but only deliver media over UDP.
+  const mainCandidate = { streamUri, ...await rtspCandidate(streamUri) };
 
   let subCandidate = null;
   let subPort = null;
@@ -824,7 +851,7 @@ export async function addCameraViaRtsp({ label, hostname, port, path, username, 
     try {
       await describeRtspStream({ hostname, port: subPort, path: sub.path, username: sub.username, password: sub.password });
       const subStreamUri = `rtsp://${encodeURIComponent(sub.username)}:${encodeURIComponent(sub.password)}@${hostname}:${subPort}${sub.path}`;
-      subCandidate = { streamUri: subStreamUri, profile: await rtspProfile(subStreamUri) };
+      subCandidate = { streamUri: subStreamUri, ...await rtspCandidate(subStreamUri) };
     } catch {
       // Same tolerance subStreamInfo() already has for an ONVIF sub
       // profile that won't hand back a stream URI -- degrades to absent.
@@ -835,6 +862,8 @@ export async function addCameraViaRtsp({ label, hostname, port, path, username, 
   // Roles swapped: the operator's "sub" URL turned out to be the bigger
   // stream, so it now carries camera.port/path/username/password too.
   const swapped = Boolean(subCandidate) && roles.streamUri !== streamUri;
+  const chosenMain = swapped ? subCandidate : mainCandidate;
+  const chosenSub = subCandidate ? (swapped ? mainCandidate : subCandidate) : null;
   const vendors = vendorsForIps([hostname]);
   const vendor = vendors[hostname] ?? null;
   const camera = {
@@ -853,6 +882,8 @@ export async function addCameraViaRtsp({ label, hostname, port, path, username, 
     profile: roles.profile,
     subStreamUri: roles.subStreamUri,
     subProfile: roles.subProfile,
+    rtspTransport: chosenMain.transport,
+    rtspSubTransport: chosenSub?.transport ?? null,
     connectionType: "rtsp",
     addedAt: new Date().toISOString(),
   };

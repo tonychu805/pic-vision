@@ -188,12 +188,14 @@ hour. Two deliberate choices there:
 If the check fails or nothing is published, the app says it couldn't check
 -- never that you're up to date.
 
-## Camera setup: 30fps is required, not advised
+## Camera setup: 30fps target
 
 Set every camera to **30 frames per second** in its own settings page before
-adding it here. This is enforced, not suggested: a camera below 30 fps is
-refused for both recording and calibration, with a message naming the
-camera's address and the setting to change.
+adding it here. The app warns at 25–29 fps and, by default, refuses recording
+and calibration below 25 fps. On a camera's detail page, **Allow recording
+when this camera falls below 25 fps** permits recording below that floor with
+a warning; calibration keeps the 25 fps floor. This setting is saved per
+camera and applies to console-started and resumed recordings as well.
 
 The reason is measured, not cautious (`EXPERIMENTS.md` 2026-09-06). The same
 five minutes of footage, differing only in frame rate:
@@ -210,13 +212,12 @@ ball moves twice as far between frames, so the tracker loses it more often
 and whole rallies fall below the "this is an exchange" bar.
 
 Left unchecked this fails silently: no error, just thinner reels and no
-reason given. Hence a refusal up front instead.
+reason given. The warnings and default refusal make the loss visible.
 
-30 is the rate every shipped detection constant was tuned at, so it's the
-requirement rather than a recommendation. The comparison carries a little
-slack — anything at or above 29 passes — so that 29.97 (NTSC, which means
-"30" in practice) and a slightly noisy measurement of a genuine 30 fps
-camera aren't false alarms. 25 fps and below is refused.
+30 is the rate every shipped detection constant was tuned at. The comparison
+carries a little slack — anything at or above 29 passes — so that 29.97
+(NTSC, which means "30" in practice) and a slightly noisy measurement of a
+genuine 30 fps camera aren't false alarms.
 
 ## What this app does not do
 
@@ -493,6 +494,11 @@ shown there is fabricated:
   blank -- real end-to-end result on the BC510: added and streaming,
   same friction as a normal attempt (IP + username + password), zero
   manual path entry needed.
+  For a camera added through RTSP, the app now measures actual video packets
+  over TCP first and tries UDP if TCP produces none. It saves the working
+  transport with the camera and uses it for recording, live view, snapshots,
+  and later stream measurements. UDP can lose packets on a busy network;
+  the existing measured-frame-rate guard still applies.
 - **Connect & add** -- either ONVIF or the RTSP fallback path verifies
   before saving; only cameras that actually respond get saved.
   **Idempotent by hostname** (2026-09-01, real bug fix) --
@@ -960,11 +966,14 @@ matters (e.g. camera IPs aren't fixed/known ahead of time).
 The venue-survey screen: run it standing in the venue with the laptop
 that will actually do the recording, before committing to a pilot.
 
-**Upload speed is the load-bearing one.** Since `ADR-084` this machine
-converts nothing -- it records with `-c copy` and uploads the raw
-segments -- so a whole session leaves the building at full camera
-bitrate. Real recordings measure 1.6-2.8 Mbps per camera, i.e. ~2.5 GB
-for a two-hour single-court session. What that costs:
+**Upload speed is the load-bearing one.** Recording uses `-c copy` so the
+full-resolution original stays on this machine. A new single-stream 4K UHD
+recording also makes a 1280×720 H.264 upload copy from each finished
+five-minute segment while the next segment records. A camera with its own
+sub-stream uploads that stream instead. Other single-stream cameras upload
+their original segments. The estimates below apply to the latter case at
+1.6-2.8 Mbps per camera (about 2.5 GB for a two-hour session); a 4K
+camera's upload rate depends on its scene and the local 720p conversion.
 
 | Upstream (effective) | 2-hour session |
 |---|---|

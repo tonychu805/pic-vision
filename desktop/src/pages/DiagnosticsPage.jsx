@@ -254,7 +254,7 @@ export default function DiagnosticsPage() {
                         c.width && c.height ? `${c.width}×${c.height}` : null,
                         c.fps ? `${formatFps(c.fps)} fps` : t("diag.cameras.fpsUnknown"),
                         c.bitrateKbps ? t("view.mbps", { n: (c.bitrateKbps / 1000).toFixed(1) }) : null,
-                        c.fpsLevel === "blocked" ? t("diag.cameras.blocked") : null,
+                        c.fpsLevel === "blocked" ? t(c.lowFpsRecordingAllowed ? "diag.cameras.allowedLow" : "diag.cameras.blocked") : null,
                         c.fpsLevel === "low" ? t("diag.cameras.low") : null,
                       ]
                         .filter(Boolean)
@@ -262,12 +262,12 @@ export default function DiagnosticsPage() {
                 }
                 value={
                   !c.reachable ? (c.isSampleClip ? t("state.missing") : t("state.offline"))
-                  : c.fpsLevel === "blocked" ? t("ready.fpsBlocked")
+                  : c.fpsLevel === "blocked" ? t(c.lowFpsRecordingAllowed ? "ready.fpsLow" : "ready.fpsBlocked")
                   : c.fpsLevel === "low" ? t("ready.fpsLow")
                   : c.isSampleClip ? t("ready.fileReady")
                   : t("state.ok")
                 }
-                tone={!c.reachable || c.fpsLevel === "blocked" ? "danger" : c.fpsLevel === "low" ? "warning" : "success"}
+                tone={!c.reachable || (c.fpsLevel === "blocked" && !c.lowFpsRecordingAllowed) ? "danger" : c.fpsLevel === "low" || c.fpsLevel === "blocked" ? "warning" : "success"}
               />
             ))
           )}
