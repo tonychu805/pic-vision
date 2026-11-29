@@ -6366,3 +6366,130 @@ Two PGC parts (2026-09-25T08-40 session-002/003, 10 min each, 1080p proxy) repla
 Conversion time, 2 threads on the 16-core workstation: 8.8-10.2 s per 60 s, the same capped or not. Ball seen in 1,493 (uncapped) vs 1,494 (capped) of 3,600 frames, 1,428 at the same spot (≤ 20 px). Net crossings 50 vs 44 (43 matched within 0.3 s; 4 of the 6 lost come in close back-and-forth pairs). Rallies identical: (19.8-23.4), (56.7-62.3) in both.
 
 **Conclusion.** Uncapped, the copy is as large as the original, so it saved no upload time and added the conversion delay. Capped at 2.5 Mbps (a camera sub-stream's rate) it is about 2-3x smaller with the same rallies on this sample. Caveats: one 2-minute sample with only 2 rallies; not measured on true 4K footage or on a venue PC's CPU.
+
+## 2026-11-26 — Permissive pose model, stage 1: RTMO-m (Apache-2.0) vs production YOLOv8n-pose (AGPL-3.0)
+
+**Why.** Ultralytics' YOLOv8 weights are AGPL-3.0 and Ultralytics lists serving them through a SaaS as needing its Enterprise License (price quote-only). Can a permissively licensed model replace YOLOv8n-pose in the hit finder, badges, framing and the archive blur? Branch `exp/permissive-pose`.
+
+**Setup.** RTMO-m body7 640x640, official OpenMMLab ONNX (onnxruntime-gpu 1.32, fp32, separate venv so the workstation's production `.venv` is untouched), wrapped as `src/pose_rtmo.RtmoModel` with `src/pose.PoseModel`'s interface. Reference: the exact production TorchScript (`staging-yolov8n-pose-736x1280-torch21-20261030`, fp16, 736x1280). Same 1,800 frames: PGC 2026-09-25T08-40 session-002, first 2 min, every 2nd frame (the hit finder's stride), 1920x1080. `scripts/pose_compare.py` dumps each, `scripts/pose_compare_report.py` matches people per frame by box IoU >= 0.5. **Agreement with production, not accuracy.**
+
+**Result (whole-frame pass only).**
+| | RTMO-m 640 vs YOLOv8n-pose 736x1280 |
+|---|---|
+| near players (box >= 200 px) | 98% found (5489/5594) |
+| mid (80-200 px) | **33%** (37% at IoU 0.3) |
+| far (< 80 px) | **3%** (4% at IoU 0.3) |
+| keypoint gap on matched people | median 1.9% of the box diagonal, wrists 1.9% |
+| model time | 12.5 ms/frame vs 5.4 ms/frame (2.3x slower; fp32 ONNX, unoptimised) |
+
+**Read.** Where RTMO sees a player, its joints match YOLO's closely. It misses most mid and far players because this export is fixed at 640x640 (rejects 736x1280), half YOLO's input width. Not yet a replacement. Not tested yet: RTMO on the hit finder's far close-up crop (the production second pass that enlarges the far court), tiling the frame, fp16/TensorRT, and stage 2 (hit finder rallies and badges end to end against labels). Training-data licence of "body7" (seven datasets) still to check alongside the weights' Apache-2.0.
+
+**Stage 1b (same day): the far close-up, and a top-down pair.** Added production's second pass (the hit finder's far close-up, `src/hit_finder.far_crop_box`, box (468, 15, 1286, 476) on this camera) and **YOLOX-m (Megvii release, Apache-2.0, COCO) + RTMPose-m (OpenMMLab ONNX, Apache-2.0, body7)**, top-down (`src/pose_topdown.TopDownModel`). Same 1,800 frames; agreement with production YOLOv8n-pose.
+
+| | RTMO-m | YOLOX-m + RTMPose-m |
+|---|---|---|
+| whole frame: near / mid / far | 98% / 33% / 3% | **97% / 96%** / 45% |
+| far close-up: mid / far | 79% / 48% | **98% / 88%** |
+| extra people per frame (close-up) | 2.25 | **0.05** |
+| joint gap (median, % of box diagonal) | 1.5-1.9 | 1.5-2.1 (wrists 1.7-2.1) |
+| model time per frame | 12.5 ms | 42.3 ms whole, 24.3 ms close-up (YOLO 5.3 / 5.3) |
+
+**Read.** The top-down pair reproduces production's two passes closely; RTMO is out. It is 6-8x slower as written (one person at a time, fp32, CPU crops): next, batch a frame's people and fp16, then stage 2 (hit finder rallies and badges end to end against labels). Whole-frame extras (2.43 per frame) likely off-court people the hit finder drops; stage 2 will show.
+
+**Stage 1c (speed, same frames, workstation RTX 2000 Ada).** Model-only, TensorRT fp16 (onnxruntime 1.32 TensorRT EP, TensorRT 10.16, Python 3.12 env): YOLOX-m 4.9 ms (CUDA fp32 12.8), YOLOX-s 3.0, YOLOX-tiny 1.4, RTMPose-m for 7 people 2.7 (6.9). End to end through `TopDownModel` (detector input prepared outside the timer, as YOLO's is; a frame's people in one pose call): **YOLOX-m + RTMPose 22.9 ms whole frame, 9.3 ms far close-up** vs YOLO 5.4 / 5.3; agreement unchanged (97/96/45%, close-up 98/88%). YOLOX-s: 24.0 / 11.0 ms but mid 88%, far 6% on the whole frame: not worth it. Profile: the two models ~8.6 ms; the rest is Python glue (float conversion ~2 ms, crops ~1 ms, copies, decode). Closing that needs GPU-side crops and direct TensorRT binding. Engines take ~2.5 min to build per model per GPU type (cached). Next: RF-DETR Keypoint (single model, Apache-2.0 per repo LICENSE and Roboflow's launch post; "preview").
+
+**Stage 1d: RF-DETR Keypoint, and on-court agreement.** RF-DETR Keypoint preview (`rf-detr-keypoint-preview-xlarge.pth`, ships in the base Apache-2.0 `rfdetr` 1.12.1 package; restricted sizes live in `rfdetr-plus`; repo LICENSE Apache-2.0; no ultralytics dependency), 576x576, untuned predict: whole frame near/mid/far 96/29/15%, close-up mid/far 99/89%, 33 ms/frame. New `scripts/pose_compare_court.py` scores only the people `hit_finder.people_per_frame` keeps (near half from the whole frame, far half from the close-up, feet inside COURT_X/COURT_Y):
+
+| candidate | near half found | far half found | extras near / far per frame |
+|---|---|---|---|
+| RTMO-m | 84.7% | 71.7% | 2.10 / 1.72 |
+| **YOLOX-m + RTMPose-m (TRT)** | **90.0%** | **97.9%** | **0.24 / 0.02** |
+| YOLOX-s + RTMPose-m (TRT) | 84.1% | 97.1% | 0.06 / 0.01 |
+| RF-DETR Keypoint | 86.4% | 98.8% | 1.37 / 0.65 |
+
+(YOLO keeps 3.15 near, 1.74 far per frame.) YOLOX-m + RTMPose leads, with almost no extras; RF-DETR adds people (risk of false swings). The ~10% near-half disagreement is unexplained: YOLO is not ground truth. Next: look at disagreement frames, then stage 2.
+
+**Near-half disagreements, looked at (16 frames, contact sheet).** Most are not people: a black ball bag by the near baseline is called a person by **both** models, on and off frame to frame (YOLO-only in 5 of 8 sampled, candidate-only in 6 of 8). The rest are box-shape differences on real people (crouching at the bag, overlapping players), not misses. No clear real player found only by YOLO. Side finding: production YOLO counts that ball bag as an on-court person in many frames; whether it ever makes a false swing is worth a separate check.
+
+**Wrists during swings (same frames, on-court people only, YOLOX-m + RTMPose vs YOLO).** Wrist speed from YOLO's own track; "swings" = top 10% wrist speed, "calm" = slower half.
+
+| | near half (~279 px tall) | far half, close-up (~102 px tall) |
+|---|---|---|
+| wrist gap, calm (p50 / p90) | 6.0 / 29.2 px | 1.7 / 3.9 px |
+| wrist gap, swings (p50 / p90) | **11.4 / 69.3 px** | **2.9 / 13.6 px** |
+| candidate wrist confidence >= 0.5, calm -> swings | 76% -> 70% | 96% -> 80% |
+
+**Read.** The models agree on people but disagree about twice as much on wrists exactly during fast motion (p90 near ~25% of body height). Which is right is unknown (blur). The hit finder (`hit_finder_v0`) and badge bars were trained/tuned on YOLO poses, so a pose swap may need the hit finder retrained, not a drop-in. Stage 2a should measure swings found (near and far) first, then rallies and badges.
+
+**Stage 2a: the production hit finder on both pose models (4 PGC parts, 40 min, 2026-09-25 08:40 #2, 10:01 #3, 11:01 #3, 12:01 #3).** Same ball predictions (k14, `scripts/pod_infer.py`), crossings and `hit_finder_v0`; only the poses differ (`scripts/pose_dump_passes.py` = production's two passes; `scripts/hit_compare.py` = `rallies_from_poses`' own steps). Hits matched by side and +-0.3 s, rallies by IoU >= 0.5.
+
+| | YOLOv8n-pose | YOLOX-m + RTMPose-m | both |
+|---|---|---|---|
+| swing candidates | 4,251 | 2,882 | |
+| accepted hits | 1,210 | 781 | |
+| hits near / far | 705 / 505 (58/42%) | 478 / 303 (61/39%) | 332 / 220 (47% / 44% of YOLO's) |
+| rallies | **75** | **49** | **37** |
+| pose time per 10-min part | 93 s | 200-326 s | |
+
+Per part rallies YOLO -> new (agreed): 18 -> 10 (8), 17 -> 8 (8), 14 -> 9 (3), 26 -> 22 (18).
+
+**Read.** Not a drop-in: with the hit finder as trained, the candidate yields ~35% fewer rallies and half of YOLO's rallies differ, at 2-3.5x the pose time. Most likely the trained swing model fits YOLO's wrist habits (wrist gaps double during swings, above); which rallies are real is not settled (no PGC labels yet). Both models lean ~60/40 to near-court hits, though real rally shots alternate sides: points to false near hits (warm-up, the ball bag) or missed far ones, a hit-finder issue either way and a cheap label-free health check. **Recommendation:** keep YOLO for now (lawyer + Ultralytics quote); move only as part of the hit finder retrain on PGC rec labels, retrained on the new model's poses, switching once it matches YOLO on labelled rallies, after GPU-side speed work.
+
+**Stage 3: the hit finder retrained on the free model's poses, scored against labels (2026-11-26).** Same recipe as `hit_finder_v0` (`scripts/hit_detector.py`, feat/ball-recall-eval 2abdf2d, run from that commit's worktree unchanged): trained on brickwall_30fps + brickwall-SEMI with the v5 hit labels, tested on the 9 labelled PGC parts (`eval/labels/pgc_*`, 89 rallies: 24 graded highlight-worthy (quality 1), 65 ordinary), same k14 ball predictions. Only the poses differ: YOLOv8n-pose (the original cached poses) vs YOLOX-m + RTMPose-m (TensorRT, every frame, both passes; `scripts/stage3_pose_all.py`). Scoring `scripts/stage3_quality_split.py`: rallies by IoU 0.5, split by quality; top 10 per game (game = recording session, 7 games) ranked by production's `score_segments`, before Jev and the warm-up veto (can't run offline). The dev pick reproduced v0's setting for YOLO (cut 0.7, gap 3 s; practice F 0.895); for the free model it picked cut 0.6, gap 4 s (practice F ~0.86).
+
+| PGC test (9 parts, labels) | YOLO, 0.7/3 | free, 0.7/3 | free, own 0.6/4 |
+|---|---|---|---|
+| **highlight-worthy reaching a top 10** | **15/24** | 13/24 | 13/24 |
+| top-10 clips not a rally | 21/66 | 22/63 | 24/64 |
+| highlight-worthy found | 21/24 | 18/24 | 18/24 |
+| ordinary found | 46/65 | 44/65 | 46/65 |
+| all found | 67/89 | 62/89 | 64/89 |
+| flags real | 49.6% | 52.5% | 47.8% |
+
+**Read.** Retrained, the free model is close but not equal on what players see: 2 fewer highlight-worthy rallies in the top 10, 3 fewer found (n = 24, so near noise, not proven equal). Tuning its own settings doesn't close it. Also from the baseline itself: about a third of the pre-veto top 10 are not rallies, and 6 of the 21 highlight-worthy rallies YOLO finds are ranked below the top 10 (a ranking issue, independent of poses). A generous on-court filter before the pose step (`src/pose_topdown.on_court`, feet within 30 ft of the court) cut brickwall's far close-up from 13.4 to 5.6 people per frame and 27 -> 15 ms with no on-court person lost; little gain at PGC.
+
+**Stage 3b: why the free model missed highlight rallies, and the fix.** The 3 highlight-worthy rallies only YOLO's arm found: one found 6 s late (IoU just under 0.5), one with hits but not chained, one with few swings (candidates 20 -> 11, near hits 9 -> 2). On frames both models place the same players and near-identical skeletons; wrist confidence passes the swing detector's CONF 0.3 (95% vs 100%). The cause is wrist **speed**: the free model reads fast wrists ~30% slower (missed rally p90 0.047 vs 0.067 body heights/frame), and the swing-pick threshold S = 0.06 (`eval_arm_swing_hits`, hand-set on YOLO poses, applied before the trained model) cuts its swings. **Calibrated on the practice videos only** (brickwall, 247k wrist-speed samples each): YOLO 8.37% of samples >= 0.06, free 4.90%; the same share for the free model is S = **0.048**. Dev pick with S 0.048: cut 0.7, gap 4 s (practice F 0.854). PGC test run once (`scripts/stage3_with_swing_s.py 0.048 scripts/stage3_quality_split.py ... 0.7,4.0`):
+
+| PGC test (9 parts, labels) | YOLO, S 0.06, 0.7/3 | free, S 0.048, 0.7/4 |
+|---|---|---|
+| **highlight-worthy reaching a top 10** | 15/24 | **15/24** |
+| top-10 clips not a rally | 21/66 | 20/67 |
+| highlight-worthy found | 21/24 | 20/24 |
+| ordinary found | 46/65 | 52/65 |
+| all found | 67/89 | 72/89 |
+| flags real | 49.6% | 58.1% |
+
+**Read.** With its swing threshold calibrated (on training footage) and the hit finder retrained (v0's recipe), YOLOX-m + RTMPose-m (Apache-2.0) matches YOLOv8n-pose on what players see and does better on the guards, n = 24 highlight-worthy, one run. Not yet checked: badges (bars set on YOLO poses; swing speeds feed them). Still needed before production: badge calibration, GPU-side speed work, porting into pod_driver/hit_finder, staging A/B.
+
+**Stage 4: deployable form and speed (2026-11-26).** Goal: run the free pair on the pod as it is (PyTorch 2.1 image, no new installs), as fast as YOLOv8n-pose. Env: separate `venv-torch21` (Python 3.10, torch 2.1.0, torchvision 0.16; CUDA 12.1 build vs the pod's 11.8), workstation RTX 2000 Ada = the RunPod card. Not in the production `.venv`.
+- **Files.** `scripts/export_topdown_torchscript.py` writes TorchScript like the production YOLO file: YOLOX-m/-s from Megvii's own PyTorch code + `yolox_{m,s}.pth` (Apache-2.0); RTMPose-m from the official ONNX via onnx2torch (Apache-2.0), shapes folded by onnxsim at batch 16, one-sided Clip -> Max, constant reshapes. Export-time tools only; loading needs torch alone. RTMPose's trace takes exactly 16 people per call (last call padded).
+- **Same output as the official models** (`scripts/check_topdown_torchscript.py`, 60 PGC frames, fp16): every ONNX person found; on-court people identical (98/98); joints median 0.2% body height. Extra people (543 vs 452) are all off court and appear at fp32 too: the .pth weights differ slightly from Megvii's ONNX export.
+- **GPU glue** (`src/pose_topdown_torch.TorchTopDownModel`, PoseModel interface): letterbox, decode, NMS, roi_align cut-outs, SimCC on the GPU. Same people as the CPU glue (577/577, 173/173).
+- **Speed, production's call** (`scripts/bench_pose_passes.py`: `pose_video_passes`, whole + far close-up, 1,800 posed frames, PGC 09-25 session-002, two alternating rounds, ms per posed frame): YOLOv8n **10.2-10.3**; free pair, CPU-ish first version 21.9-22.3; + detector at 640x384 instead of a 640 square (99.6-99.8% of on-court people kept), channels-last, pinned upload: **13.7-13.9**; + YOLOX-s for the far close-up only: **13.4**. Decode alone 4.4 ms, so neither is decode-bound.
+- **Tried, little or no gain:** CUDA graphs (~5%, networks are compute-bound; works only after the shape fixes), freeze + optimize_for_inference (~4% RTMPose, 0 YOLOX), court filter (PGC: everyone within 30 ft). **Rejected:** YOLOX-s for the whole frame (88% of near players); fp16 cut-outs (5% of joints moved half a body height); dropping far-side people from the whole-frame pass (badges, Jev and the archive blur read them).
+- **Joint stability of the 640x384 detector input vs square** (128 frames): joints with confidence >= 0.3 p99 0.019 body heights, wrists >= 0.3 jump > 0.1 in 0.06%; the large moves are confidence < 0.3 joints, which the swing detector skips.
+- **Stage by stage** (one batch, serial, mix): RTMPose 3.6, YOLOX-m whole 2.5, YOLOX-s far 1.2, cut-outs 0.7, frame stack 1.1 ms; the rest is per-call glue and the loop's per-person records.
+
+**Read.** Deployable with no pod changes, at ~1.3x YOLO's pose time (+3.2 ms per posed frame: ~+14 s per 5-min part on this card). The stage-3 quality result used ONNX poses at a 640 square; the hit finder must be retrained on poses from this exact path before any staging run.
+
+**Stage 5: both passes in one GPU round, RTMPose-s, and quality on the deployable path (2026-11-29).**
+- **Paired passes** (`pose_topdown_torch.infer_passes` / `Passes`: both detectors launched before either is read, one pose call for both passes' people, one copy back). Output identical to separate passes (900 frames, 10,422 people, max diff 0.000 px). Speed 14.4 -> 14.1 ms per posed frame: the step is GPU compute, not waiting.
+- **RTMPose-s** (official OpenMMLab ONNX, body7, Apache-2.0; same pre/post-processing as m). Its first fp16 export put every joint at one point with confidence 0: ScaleNorm's sum(v*v) overflows fp16. `export_topdown_torchscript.py --fp32-norm` runs just the two ScaleNorms in fp32 (the cast needs copy=True, or the fp32 trace records later uses of v as the cast). After the fix: fp16 vs ONNX argmax agree 88.6% (random input); on PGC, joint confidence median 0.70 (m 0.69), wrists within a median 1.1% body height of m's. 2.9 vs 6.1 ms per 16 people.
+- **Speed, production's call, GPU free** (`bench_pose_passes.py --paired`, 1,800 posed frames, three alternating rounds): YOLOv8n 10.2/10.3/10.3; YOLOX-m + RTMPose-m 12.9/13.1/13.1; **YOLOX-m + RTMPose-s 10.5/10.5/10.6** ms per frame.
+- **Quality, same recipe as 3b, on poses from this exact path** (`scripts/stage5_pose_all.py`: TorchScript, GPU glue, paired passes, court filter; swing threshold from `scripts/stage5_calibrate_swing.py` on practice videos only; cut/gap picked on the practice set; PGC tested once):
+
+| PGC test (9 parts, 24 highlight-worthy / 65 ordinary) | YOLOv8n (S 0.06, 0.7/3) | RTMPose-m (S 0.0484, 0.6/4) | **RTMPose-s (S 0.0506, 0.6/3)** |
+|---|---|---|---|
+| highlight-worthy reaching a top 10 | 15/24 | 15/24 | **17/24** |
+| top-10 clips not a rally | 21/66 | 27/70 | 25/70 |
+| highlight-worthy found | 21/24 | 19/24 | 22/24 |
+| all found | 67/89 | 72/89 | 73/89 |
+| flags real | 49.6% | 45.0% | 50.0% |
+
+**Read.** YOLOX-m + RTMPose-s (all Apache-2.0) is the candidate: YOLO's speed, and on what players see at least as good (17 vs 15 of 24; one run, a 2-rally difference is within noise). It lets slightly more non-rallies into the top 10 (36% vs 32% of clips). Before production: badge calibration on these poses, porting into pod_driver/hit_finder (new files, retrained hit finder, S 0.0506, cut 0.6 gap 3), staging A/B.
+
+**Stage 6: badges, head blur, and the pod path (2026-11-29, branch feat/free-pose-model).** Research scripts for stages 1-5 stay on `exp/permissive-pose`.
+- **Badges** (`scripts/stage6_badges.py` on exp/permissive-pose; origin/main's `src/badges.py` unchanged): every labelled rally of brickwall, brickwall-SEMI and the 9 PGC parts (9 sessions, 170 rallies), same rallies for both pose models. Awarded: YOLO 9, free 9 (frozen ZONE_P90) or 11 (ZONE_P90 re-measured on free poses). Same rally as YOLO for 1-2 of 9; for scale, YOLO itself with a re-measured table keeps 7 of 9. On highlight-worthy rallies: YOLO 1/9, free 4/9 (base rate 37/170). Kept the badge code unchanged; judge badged clips by eye on staging.
+- **Head blur** (archive + Jev sheets, `jev_sheet.head_boxes`): 6,734 on-court people matched across models on 4 PGC parts; head boxes from face joints YOLO 99%, free 100%; the free box covers a median 94% of YOLO's, >= 80% for 92.8%, < 50% for 1.1% (74). Viewed 16 of the 74: none uncovers a face; standing players get a tighter box on the same face, people cut off by the frame edge get a box on their head where YOLO's sat on the floor.
+- **Hit finder v1** (`src/hit_finder_v1.json`) from the new `scripts/export_hit_finder.py`, which first rebuilt v0 from YOLO poses identically (same 100 trees, 4,422 rows). v1: 4,448 rows, 2,633 positives, trees match sklearn to 4.4e-16; carries `pose` and `swing_speed` (0.0506), cut 0.6, gap 3.
+- **Pod path end to end** (`hit_finder.find_rallies`, stride 2, torch 2.1, PGC 09-25 10:01 part 2, 6 labelled): YOLO + v0 12 flagged, 4 real, found 4/6 (highlight-worthy 1/2), pose 92 s; free + v1 14 flagged, 5 real, found 5/6 (2/2), pose 84 s. One part.

@@ -65,6 +65,10 @@ class Model:
         self.trees = d["trees"]
         self.cut = d["setting"]["cut"]
         self.gap = d["setting"]["gap"]
+        # The pose model the trees were trained on, and the swing threshold calibrated for it: a model only
+        # works with the poses it learned from (v0 predates both fields).
+        self.pose = d.get("pose", "yolov8n-pose")
+        self.swing_speed = d.get("swing_speed", S)
         self.check = d.get("check")
 
     def _tree(self, t, x):
@@ -205,13 +209,13 @@ def crosses(T, ny, frames):
     return any((a - ny) * (b - ny) < 0 for a, b in zip(ys, ys[1:]))
 
 
-def candidates(P, n, T, ny):
+def candidates(P, n, T, ny, swing_speed=S):
     """Every swing pick with its features, sorted by time."""
     out = {}
     for lo in range(0, n, int((WIN - OVERLAP) * FPS)):
         TR = tracks(P, lo, min(n - 1, lo + int(WIN * FPS)))
         ws = [wrist_speed(t) for t in TR]
-        for f, i in swing_picks(TR):
+        for f, i in swing_picks(TR, s=swing_speed):
             x, y = TR[i][f]["court"]
             near = y < NET
             if (f, near) in out:
@@ -309,7 +313,7 @@ def rallies_from_poses(full, far, n, w, csv_path, calib, crossings, model, setup
     from src.ball import net_line_y
     k = (calib.get("calibration_resolution") or [w])[0] / w
     P = people_per_frame(full, far, n, k)
-    C = candidates(P, n, ball_points(csv_path, calib), net_line_y(calib))
+    C = candidates(P, n, ball_points(csv_path, calib), net_line_y(calib), model.swing_speed)
     prob = model.predict_proba([[c[f] for f in FEATURES] for c in C]) if C else []
     segs = build(C, prob, model.cut, model.gap, crossings, serve_setups(full, far, crossings, setup_step)) if C else []
     return segs, {"candidates": len(C), "accepted": sum(p >= model.cut for p in prob)}
@@ -333,8 +337,11 @@ def find_rallies(video, csv_path, calib, crossings, pose_model, progress=None, m
     H = homography(calib, w, h)
     frames = list(range(0, n, stride))
     t0 = time.perf_counter()
-    posed = pose_video_passes(video, frames, {"full": pose_model, "far": CropModel(pose_model, far_crop_box(calib, w, h))},
-                              H, progress=progress and (lambda d, t: progress("both", d, t)))
+    box = far_crop_box(calib, w, h)
+    # A model that runs both passes together (pose_topdown_torch) supplies them; otherwise the far close-up
+    # is the same model on a crop.
+    models = pose_model.passes(H, box) if hasattr(pose_model, "passes") else {"full": pose_model, "far": CropModel(pose_model, box)}
+    posed = pose_video_passes(video, frames, models, H, progress=progress and (lambda d, t: progress("both", d, t)))
     t1 = time.perf_counter()
     if keep_full is not None:
         keep_full.update(posed["full"])
