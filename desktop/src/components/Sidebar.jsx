@@ -8,21 +8,22 @@ import logoOnDark from "../assets/pic-vision-logo-white.png";
 import logoOnLight from "../assets/pic-vision-logo.png";
 import ThemeToggle from "./ThemeToggle.jsx";
 import { sidebarConnection } from "../lib/heartbeatStatus.js";
+import { useI18n } from "../i18n.jsx";
 
 // Settings is back as a peer (2026-09-29). It left when all it held was the
 // Scan button's options; it has since gained "Keep this computer ready" and
 // "Send in parts while recording", which decide whether a booked recording
 // happens at all -- not something to file under the Cameras page's scan icon.
 const NAV_ITEMS = [
-  { key: "cameras", label: "Cameras", icon: "ph-video-camera" },
-  { key: "log", label: "Log", icon: "ph-list-bullets" },
-  { key: "diagnostics", label: "Diagnostics", icon: "ph-gauge" },
+  { key: "cameras", labelKey: "nav.cameras", icon: "ph-video-camera" },
+  { key: "log", labelKey: "nav.log", icon: "ph-list-bullets" },
+  { key: "diagnostics", labelKey: "nav.diagnostics", icon: "ph-gauge" },
   // "This machine" rather than "Cloud console": the page is about this
   // machine's identity and who it reports for, and sign-in IS the
   // connection (ADR-096) -- naming it after the remote thing implied a
   // second place to go and connect.
-  { key: "cloud", label: "This machine", icon: "ph-cloud" },
-  { key: "settings", label: "Settings", icon: "ph-gear-six" },
+  { key: "cloud", labelKey: "nav.cloud", icon: "ph-cloud" },
+  { key: "settings", labelKey: "nav.settings", icon: "ph-gear-six" },
 ];
 
 function navButtonStyle(active) {
@@ -43,6 +44,7 @@ function navButtonStyle(active) {
 }
 
 export default function Sidebar({ nav, onNavigate, deviceCount, connectionEpoch = 0 }) {
+  const { t } = useI18n();
   const [network, setNetwork] = useState(null);
   const [brandName, setBrandName] = useState(null);
   // The console connection, for the status box: undefined until the first
@@ -107,16 +109,33 @@ export default function Sidebar({ nav, onNavigate, deviceCount, connectionEpoch 
       {NAV_ITEMS.map((item) => (
         <button key={item.key} style={navButtonStyle(nav === item.key)} onClick={() => onNavigate(item.key)}>
           <i className={`ph ${item.icon}`} style={{ fontSize: 17 }} />
-          {item.label}
+          {t(item.labelKey)}
           {item.key === "cameras" && (
             <span style={{ marginLeft: "auto", fontSize: "var(--fs-fine)", opacity: 0.6 }}>{deviceCount}</span>
           )}
         </button>
       ))}
 
-      <div style={{ marginTop: "auto" }}>
+      <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 8, marginBottom: 8 }}>
         <ThemeToggle />
       </div>
+
+      {/* Below the console's minimum desktop version (operator 2026-11-16): players can't start new check-ins
+          on this machine's courts until it is updated, so say so where the venue will see it. */}
+      {connection?.updateRequired && (
+        <div role="alert" style={{ padding: "10px 10px", marginBottom: 8, borderRadius: "var(--radius-md)", background: "var(--color-danger-bg)", border: "1px solid var(--color-danger)" }}>
+          <div style={{ fontWeight: 600, fontSize: "var(--fs-body)", color: "var(--color-danger)" }}>{t("sidebar.updateRequiredTitle")}</div>
+          <p style={{ margin: "4px 0 8px", fontSize: "var(--fs-fine)", lineHeight: 1.45 }}>{t("sidebar.updateRequiredBody")}</p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ fontSize: "var(--fs-fine)", padding: "4px 10px" }}
+            onClick={() => window.updatesAPI?.check().then((r) => { if (r?.downloadUrl) window.systemAPI?.openExternal?.(r.downloadUrl); }).catch(() => {})}
+          >
+            {t("sidebar.updateRequiredDownload")}
+          </button>
+        </div>
+      )}
 
       {/* The console connection (2026-09-29), not the local network. This
           box used to say "Connected" about the LAN -- where anyone looks for
@@ -137,9 +156,9 @@ export default function Sidebar({ nav, onNavigate, deviceCount, connectionEpoch 
           color: "inherit",
           font: "inherit",
         }}
-        title={network?.cidr ? `Network: ${network.cidr}${network.interfaceName ? ` (${network.interfaceName})` : ""}` : undefined}
+        title={network?.cidr ? (network.interfaceName ? t("sidebar.networkWithInterface", { cidr: network.cidr, iface: network.interfaceName }) : t("sidebar.network", { cidr: network.cidr })) : undefined}
       >
-        <SidebarConnectionLine status={sidebarConnection(connection)} />
+        <SidebarConnectionLine status={sidebarConnection(connection, Date.now(), t)} />
       </button>
 
       {/* Bottom-left, matching pic-vision-cloud-console's sidebar footer

@@ -73,8 +73,8 @@ test("a single stop still reports that it stopped the recording", async () => {
 });
 
 test("a low-fps camera records only with its saved override and reports the warning", async () => {
-  const cam = { ...camera("low-fps-override"), profile: { fps: 30, measuredFps: 15 } };
-  assert.throws(() => startRecording(cam), /only about 15 fps/);
+  const cam = { ...camera("low-fps-override"), profile: { fps: null, measuredFps: 15 } };
+  assert.throws(() => startRecording(cam), /about 15 fps/);
   const started = await startRecording({ ...cam, allowLowFpsRecording: true });
   assert.match(started.frameRateWarning, /Recording anyway/);
   assert.equal(isRecording(cam.id), true);

@@ -8,11 +8,12 @@ import { createReadStream, statSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { getCloudConnection } from "./cloud.js";
+import { tm } from "./language.js";
 
 export function requireConnection() {
   const connection = getCloudConnection();
   if (!connection?.apiToken) {
-    throw new Error("This device isn't connected to the cloud console yet");
+    throw new Error(tm("main.console.notConnected"));
   }
   return connection;
 }
@@ -133,7 +134,14 @@ export function putStream(url, body, total, onProgress, signal, idleTimeoutMs = 
     let sent = 0;
     body.on("data", (chunk) => {
       sent += chunk.length;
-      onProgress?.(sent, total);
+      // A throw here would escape the stream and skip piping this chunk,
+      // stalling the request short of its Content-Length until the idle
+      // timeout (PGC, 2026-11-24: a status-file write failing on Windows).
+      try {
+        onProgress?.(sent, total);
+      } catch (err) {
+        console.error(`[upload] progress report failed: ${err.message}`);
+      }
     });
     body.on("error", (err) => {
       req.destroy();

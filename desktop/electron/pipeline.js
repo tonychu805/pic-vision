@@ -19,11 +19,13 @@
 // moved. Two stages are new and local to this file: "upload" (this
 // machine sending the video) and "queued" (waiting for a runner).
 import { sessionFieldsFor } from "./autoSplit.js";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { renameWithRetry } from "./atomicFile.js";
 import path from "node:path";
 import { powerSaveBlocker } from "electron";
 import { consoleFetch, requireConnection, uploadFile } from "./consoleApi.js";
-import { logEvent } from "./activityLog.js";
+import { logEvent, msg } from "./activityLog.js";
+import { tm } from "./language.js";
 import { retryWithinWindow } from "./uploadRetry.js";
 
 const SEGMENT_RE = /^session-\d+\.mkv$/;
@@ -105,9 +107,31 @@ function writeStatus(jobDir, fields) {
   const next = { ...current, ...fields };
   const tmp = path.join(jobDir, "status.json.tmp");
   writeFileSync(tmp, JSON.stringify(next, null, 2));
-  renameSync(tmp, path.join(jobDir, "status.json"));
+  renameWithRetry(tmp, path.join(jobDir, "status.json"));
   return next;
 }
+
+// For writes that must never take the upload down with them: the progress
+// callback runs inside the upload stream, and the failure paths below would
+// otherwise replace the real error with a file-system one and leave the row
+// reading "Uploading..." forever (PGC, 2026-11-24).
+function writeStatusSafely(jobDir, fields) {
+  try {
+    return writeStatus(jobDir, fields);
+  } catch (err) {
+    console.error(`[pipeline] could not write ${jobDir}/status.json: ${err.message}`);
+    return null;
+  }
+}
+
+// Progress is a display, not a record: once a second is plenty, and every
+// write is one more chance for Windows to refuse the rename.
+const PROGRESS_WRITE_MS = 1_000;
+
+// A send the console never acknowledged, or an upload that ran out of
+// retries: the part stays on this machine and cloud.js's sweep sends it
+// again (autoSplit.js unsentParts). Not terminal, unlike "error".
+export const RETRY_STAGE = "retry";
 
 function segmentsIn(recordingDir) {
   return readdirSync(recordingDir)
@@ -126,7 +150,9 @@ async function uploadWithRetry(jobId, upload, filePath, onProgress, rec) {
     // and the `refresh` below would 409 on the now-cancelled job.
     shouldStop: (err) => Boolean(err.aborted || rec?.cancelled),
     onRetry: (err, n, delay) => {
-      logEvent("upload_retry", `${rec?.label ?? "Recording"} upload interrupted, trying again in ${Math.round(delay / 1000)}s (try ${n + 1})`, err.message);
+      logEvent("upload_retry", rec?.label
+          ? msg("log.uploadRetry", { label: rec.label, seconds: Math.round(delay / 1000), n: n + 1 })
+          : msg("log.uploadRetryNoLabel", { seconds: Math.round(delay / 1000), n: n + 1 }), err.message);
     },
     // A 403 here is almost always an expired signature rather than a
     // real permission problem -- a venue on slow Wi-Fi can take longer
@@ -148,6 +174,7 @@ async function uploadSegments(jobId, uploads, files, jobDir, rec) {
   const sizes = files.map((f) => statSync(f).size);
   const grandTotal = sizes.reduce((a, b) => a + b, 0);
   let done = 0;
+  let lastProgressWrite = 0;
 
   for (let i = 0; i < files.length; i++) {
     // Checked per segment as well as mid-transfer (the abort signal
@@ -163,7 +190,10 @@ async function uploadSegments(jobId, uploads, files, jobDir, rec) {
       message: `uploading ${name} (${i + 1} of ${files.length})...`,
     });
     await uploadWithRetry(jobId, upload, files[i], (sent) => {
-      writeStatus(jobDir, { progress: { current: done + sent, total: grandTotal, eta_sec: null } });
+      const now = Date.now();
+      if (now - lastProgressWrite < PROGRESS_WRITE_MS && sent < sizes[i]) return;
+      lastProgressWrite = now;
+      writeStatusSafely(jobDir, { progress: { current: done + sent, total: grandTotal, eta_sec: null } });
     }, rec);
     done += sizes[i];
   }
@@ -235,7 +265,7 @@ async function pollUntilDone(recordingDir, jobDir, jobId, label) {
           progress: null,
           done: false,
         });
-        logEvent("pipeline_failed", `${label} cloud job not found on the console`);
+        logEvent("pipeline_failed", msg("log.jobNotFound", { label }));
         return;
       }
       // Console unreachable: keep the job alive and try again.
@@ -268,17 +298,17 @@ async function pollUntilDone(recordingDir, jobDir, jobId, label) {
     if (job.status === "done") {
       const reels = job.result?.reels ?? [];
       if (reels.length === 0) {
-        logEvent("pipeline_done", `${label}: no rallies found`, "Finished; this stretch had no play to cut.");
+        logEvent("pipeline_done", msg("log.noRallies", { label }), msg("log.noRalliesDetail"));
         return;
       }
       const full = reels.find((r) => r.kind === "full") ?? reels[0];
       const stats = full?.stats;
-      const detail = stats ? `${stats.n_chosen} rallies, ${Math.round(stats.total_duration_sec)}s` : null;
-      logEvent("pipeline_done", `${label} reel ready`, detail);
+      const detail = stats ? msg("log.reelStats", { n: stats.n_chosen, seconds: Math.round(stats.total_duration_sec) }) : null;
+      logEvent("pipeline_done", msg("log.reelReady", { label }), detail);
     } else if (job.status === "cancelled") {
-      logEvent("pipeline_failed", `${label} cloud job cancelled`);
+      logEvent("pipeline_failed", msg("log.jobCancelled", { label }));
     } else {
-      logEvent("pipeline_failed", `${label} cloud job failed`, job.error || job.message || null);
+      logEvent("pipeline_failed", msg("log.jobFailed", { label }), job.error || job.message || null);
     }
     return;
   }
@@ -292,7 +322,7 @@ async function pollUntilDone(recordingDir, jobDir, jobId, label) {
 // also means an uncalibrated camera is refused by the console with a real
 // message rather than by a local file check.
 export async function runCloudJob({ recordingDir, videoPath, targetSec, sessionId, cameraId, cameraLabel }) {
-  if (active.has(recordingDir)) throw new Error("A cloud job is already running for this recording");
+  if (active.has(recordingDir)) throw new Error(tm("main.job.running"));
   const connection = requireConnection();
 
   const files = videoPath ? [videoPath] : segmentsIn(recordingDir);
@@ -313,26 +343,39 @@ export async function runCloudJob({ recordingDir, videoPath, targetSec, sessionI
     done: false,
   });
 
-  const { jobId, uploads } = await consoleFetch("/api/agents/jobs", {
-    method: "POST",
-    connection,
-    body: {
-      sessionId,
-      cameraId,
-      cameraLabel,
-      targetSec: targetSec || 180,
-      files: files.map((f) => ({ name: path.basename(f), sizeBytes: statSync(f).size })),
-      // The playing session and part this upload belongs to (ADR-128), so
-      // the console puts every part's reels on one share page. Empty for a
-      // recording without a console-issued session.
-      ...sessionFieldsFor(recordingDir, files),
-    },
-  });
+  let created;
+  try {
+    created = await consoleFetch("/api/agents/jobs", {
+      method: "POST",
+      connection,
+      body: {
+        sessionId,
+        cameraId,
+        cameraLabel,
+        targetSec: targetSec || 180,
+        files: files.map((f) => ({ name: path.basename(f), sizeBytes: statSync(f).size })),
+        // The playing session and part this upload belongs to (ADR-128), so
+        // the console puts every part's reels on one share page. Empty for a
+        // recording without a console-issued session.
+        ...sessionFieldsFor(recordingDir, files),
+      },
+    });
+  } catch (err) {
+    // The row said "preparing upload..." from just above; left alone it said
+    // so forever. A refusal (4xx) won't change on a resend; anything else --
+    // no internet, a timeout, a 5xx -- is worth another try.
+    const refused = err.status >= 400 && err.status < 500;
+    writeStatusSafely(jobDir, refused
+      ? { stage: "error", message: "the console refused this upload", error: err.message, done: false }
+      : { stage: RETRY_STAGE, message: "could not reach the console; will try again", error: err.message, done: false });
+    throw err;
+  }
+  const { jobId, uploads } = created;
 
   const rec = { jobId, label, cancelled: false, abort: new AbortController() };
   active.set(recordingDir, rec);
   writeFileSync(path.join(jobDir, "job.json"), JSON.stringify({ jobId, sessionId, label }, null, 2));
-  logEvent("pipeline_started", `Sent ${label} to the cloud`);
+  logEvent("pipeline_started", msg("log.sentToCloud", { label }));
 
   // Uploading a two-hour session takes a while; without this the Mac can
   // sleep mid-transfer and the job sits half-uploaded until it expires.
@@ -355,12 +398,12 @@ export async function runCloudJob({ recordingDir, videoPath, targetSec, sessionI
     // only other writer of a terminal state) doesn't start until the
     // upload has finished, which is exactly what just didn't happen.
     if (rec.cancelled || err.aborted) {
-      writeStatus(jobDir, { stage: "cancelled", message: "cancelled", progress: null, error: null, done: false });
-      logEvent("pipeline_failed", `${label} cloud job cancelled`);
+      writeStatusSafely(jobDir, { stage: "cancelled", message: "cancelled", progress: null, error: null, done: false });
+      logEvent("pipeline_failed", msg("log.jobCancelled", { label }));
       return { jobDir, cancelled: true };
     }
-    writeStatus(jobDir, { stage: "error", message: "upload failed", error: err.message, done: false });
-    logEvent("pipeline_failed", `${label} upload failed`, err.message);
+    writeStatusSafely(jobDir, { stage: RETRY_STAGE, message: "upload failed; will try again", error: err.message, done: false });
+    logEvent("pipeline_failed", msg("log.uploadFailed", { label }), err.message);
     throw err;
   } finally {
     powerSaveBlocker.stop(blocker);
@@ -411,6 +454,15 @@ function recoverJobRecord(recordingDir) {
  */
 export async function cancelCloudJob(recordingDir) {
   const jobDir = path.join(recordingDir, "cloud_job");
+  // A part that never reached the console, or is waiting to be sent again,
+  // has no cloud job to stop. Marking it cancelled is the whole cancel, and
+  // keeps the resend sweep away from it. Before this the button did nothing
+  // and the row read "Uploading..." indefinitely (PGC, 2026-11-24).
+  const stage = pipelineStatus(jobDir).stage;
+  if (!active.has(recordingDir) && (stage === RETRY_STAGE || (stage === "upload" && !recoverJobRecord(recordingDir)))) {
+    writeStatusSafely(jobDir, { stage: "cancelled", message: "cancelled", progress: null, error: null, done: false });
+    return { cancelled: true, stopped: true };
+  }
   const rec = active.get(recordingDir) ?? recoverJobRecord(recordingDir);
   if (!rec?.jobId) return { cancelled: false };
 

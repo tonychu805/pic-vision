@@ -12,13 +12,14 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { FFMPEG } from "./binaries.js";
-import { logEvent } from "./activityLog.js";
+import { FFMPEG, FFPROBE } from "./binaries.js";
+import { logEvent, msg } from "./activityLog.js";
 import { listParts, SEGMENT_RE } from "./autoSplit.js";
 import { cameraRecordingsDir, uploadDirFor } from "./capture.js";
 import { consoleFetch, uploadFile } from "./consoleApi.js";
 import { listCameras } from "./cameras/store.js";
 import { cropVertical } from "./verticalCrop.js";
+import { lastStderrLine } from "./redactText.js";
 
 // Guards against the SAME reel being started twice -- the console keeps
 // offering a fetch on every heartbeat until this machine's own PATCH
@@ -40,7 +41,10 @@ const inFlight = new Set();
 // folder with a part-03" cut a later session's sharp and 9:16 clips out of
 // an EARLIER session's recording -- other players, another time, on this
 // session's share page. A part's session id ends in "-<folder>-part-NN"
-// (autoSplit.js partSessionId), which names exactly one folder. Without a
+// (autoSplit.js partSessionId), where <folder> is the folder the parts were
+// uploaded from: "<recording>-sub" on a dual-stream camera, which is why
+// the match is on the upload folder and not the main one (2026-11-20: every
+// dual-stream clip went unmatched). Without a
 // session id (a console from before this change) a part number is used
 // only when one recording has it; anything ambiguous is skipped -- a clip
 // left at proxy resolution is better than someone else's footage.
@@ -51,10 +55,11 @@ export function findRecordingForPart(camera, partIndex, sessionId = null) {
   const matches = [];
   for (const name of readdirSync(cameraDir)) {
     if (name.endsWith("-sub")) continue;
-    if (sessionId && !sessionId.endsWith(`-${name}-${partName}`)) continue;
     const mainDir = path.join(cameraDir, name);
     if (!statSync(mainDir).isDirectory()) continue;
-    const part = listParts(uploadDirFor(mainDir)).find((p) => p.name === partName);
+    const uploadDir = uploadDirFor(mainDir);
+    if (sessionId && !sessionId.endsWith(`-${path.basename(uploadDir)}-${partName}`)) continue;
+    const part = listParts(uploadDir).find((p) => p.name === partName);
     if (part) matches.push({ mainDir, part });
   }
   return matches.length === 1 ? matches[0] : null;
@@ -139,7 +144,7 @@ function run(args) {
     proc.on("error", reject);
     proc.on("exit", (code) => {
       if (code === 0) resolve();
-      else reject(new Error(stderrTail.trim().split("\n").pop() || `ffmpeg exited (code ${code})`));
+      else reject(new Error(lastStderrLine(stderrTail, `ffmpeg exited (code ${code})`)));
     });
   });
 }
@@ -150,15 +155,21 @@ function run(args) {
 // accurate boundary -- same reasoning and the same flags render.py's
 // clip_command uses on the cloud side: input-seeking (`-ss` before `-i`)
 // is frame-accurate once paired with a re-encode, not with `-c copy`.
-export async function trimHighRes(segmentPaths, startSec, endSec, outPath) {
+//
+// viewBox (view-box design, step 4): the camera's view box as fractions of
+// the frame, sent with the console's offer. The sharp copy is cropped to it,
+// so it shows what the pod's boxed reel shows, from the main stream's pixels.
+export async function trimHighRes(segmentPaths, startSec, endSec, outPath, viewBox = null) {
   const workDir = mkdtempSync(path.join(tmpdir(), "pic-vision-highres-"));
   const listFile = path.join(workDir, "concat.txt");
   const concatOut = path.join(workDir, "concat.mkv");
   try {
     writeFileSync(listFile, segmentPaths.map((p) => `file '${p}'\n`).join(""));
     await run(["-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", listFile, "-c", "copy", concatOut]);
+    const crop = viewBox ? viewBoxCrop(viewBox, await videoSize(concatOut)) : null;
     await run([
       "-y", "-v", "error", "-ss", String(startSec), "-i", concatOut, "-t", String(endSec - startSec),
+      ...(crop ? ["-vf", `crop=${crop.w}:${crop.h}:${crop.x}:${crop.y}`] : []),
       "-map", "0:v:0", "-map", "0:a:0?",
       "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
       "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
@@ -167,6 +178,32 @@ export async function trimHighRes(segmentPaths, startSec, endSec, outPath) {
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
+}
+
+/** ffmpeg's crop for a view box given as fractions of a w x h frame: even pixels, inside the frame. */
+export function viewBoxCrop(box, { w, h }) {
+  const even = (v) => Math.floor(v / 2) * 2;
+  const x = even(Math.max(0, box.left) * w);
+  const y = even(Math.max(0, box.top) * h);
+  const cw = Math.min(even(Math.min(1, box.right) * w - x), even(w - x));
+  const ch = Math.min(even(Math.min(1, box.bottom) * h - y), even(h - y));
+  if (cw <= 0 || ch <= 0) throw new Error(`view box ${JSON.stringify(box)} is empty on a ${w}x${h} frame`);
+  return { w: cw, h: ch, x, y };
+}
+
+function videoSize(file) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(FFPROBE, ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file],
+      { stdio: ["ignore", "pipe", "pipe"] });
+    let out = "";
+    proc.stdout.on("data", (c) => { out += c.toString(); });
+    proc.on("error", reject);
+    proc.on("exit", (code) => {
+      const [w, h] = out.trim().split(",").map(Number);
+      if (code === 0 && w > 0 && h > 0) resolve({ w, h });
+      else reject(new Error(`could not read the video size of ${path.basename(file)}`));
+    });
+  });
 }
 
 // verticalPath (2026-10-27): the 9:16 crop of the same clip, when there is
@@ -197,7 +234,7 @@ async function maybeCropVertical(label, fetchReq, clipPath) {
     await cropVertical(clipPath, verticalPath, framing, partStartSec - clipStartSec);
     return verticalPath;
   } catch (err) {
-    logEvent("vertical_reel_failed", `${label}: couldn't make the phone-shaped version of a rally clip`, `${reelId}: ${err.message}`);
+    logEvent("vertical_reel_failed", msg("log.verticalFailed", { label }), `${reelId}: ${err.message}`);
     return null;
   }
 }
@@ -240,9 +277,11 @@ async function processOne(camera, fetchReq) {
   const outPath = path.join(mkdtempSync(path.join(tmpdir(), "pic-vision-highres-out-")), "clip.mp4");
   try {
     const segmentPaths = mainWindows.map((w) => path.join(mainDir, w.name));
-    await trimHighRes(segmentPaths, partStartSec + leadSec, partEndSec + leadSec, outPath);
+    // The pod's framing path for the 9:16 copy is already in fractions of the
+    // boxed picture, so the vertical crop of the boxed clip needs no change.
+    await trimHighRes(segmentPaths, partStartSec + leadSec, partEndSec + leadSec, outPath, fetchReq.viewBox ?? null);
     await deliverHighRes(fetchReq, outPath, { label: camera.label });
-    logEvent("high_res_reel_synced", `${camera.label}: sent a sharper version of a rally clip`, reelId);
+    logEvent("high_res_reel_synced", msg("log.highResSynced", { label: camera.label }), reelId);
   } finally {
     rmSync(path.dirname(outPath), { recursive: true, force: true });
   }
@@ -260,7 +299,7 @@ export async function processPendingHighResFetches(fetches) {
     try {
       await processOne(camera, fetchReq);
     } catch (err) {
-      logEvent("high_res_reel_failed", `${camera.label}: couldn't send a sharper version of a rally clip`, err.message);
+      logEvent("high_res_reel_failed", msg("log.highResFailed", { label: camera.label }), err.message);
     } finally {
       inFlight.delete(fetchReq.reelId);
     }

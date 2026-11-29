@@ -12,30 +12,34 @@ import { hostname } from "node:os";
 import { app } from "electron";
 import Store from "electron-store";
 import { listCameras, testConnection, setCameraProfile, onCamerasChanged } from "./cameras/store.js";
-import { classifyProbeError, describeProbeState } from "./cameras/probeResult.js";
+import { classifyProbeError, probeStateMsg } from "./cameras/probeResult.js";
 import { isRecording, listRecordings, startRecording, stopRecording, measureStreamFps, measureStreamProfile, authenticatedStreamUri, rtspTransportFor, activeOutDir, uploadDirFor, newestSegment, cleanUpOrphanedRecordings } from "./capture.js";
 import { ensureLocalProxySegments } from "./localProxy.js";
-import { getAutoSplitMinutes, makeDueParts, unsentParts, partSessionId, serialized, writeSessionMeta, readSessionMeta, stopTargets, startMatchesCurrent, listParts, SEGMENT_RE, SEGMENT_MINUTES, sessionEndReport } from "./autoSplit.js";
+import { getAutoSplitMinutes, makeDueParts, unsentParts, partSessionId, serialized, writeSessionMeta, readSessionMeta, stopTargets, startMatchesCurrent, listParts, SEGMENT_RE, SEGMENT_MINUTES, sessionEndReport, recentFinishedRecordings, RESEND_EVERY_MS } from "./autoSplit.js";
 import { processPendingHighResFetches } from "./highResFetch.js";
 import { grabAndUploadSnapshot } from "./calibration.js";
 import { basename, join } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
 import { bookingEndsAt, startArrivedTooLate, noteBookingRecording, listBookingRecordings, findBookingRecording, updateBookingRecording, forgetBookingRecording, bookingsToFinish, sendDue, planAfterRestart } from "./bookingRecordings.js";
 import { runCloudJob, isPipelineRunning } from "./pipeline.js";
-import { logEvent } from "./activityLog.js";
+import { logEvent, msg } from "./activityLog.js";
+import { followVenueLanguage, tm } from "./language.js";
 import { encryptField, decryptField } from "./secureField.js";
 import { isCommandChannelLive } from "./commandChannel.js";
 import { withDeadline } from "./deadline.js";
 import { agentBuildInfo } from "./version.js";
 import { rememberedResult, rememberResult } from "./commandMemory.js";
 import { retentionSummary } from "./recordingRetention.js";
+import { adoptDatabase } from "./database.js";
+import { needsMeasuring, needsCheckBeforeStart, PROBE_SECONDS } from "./cameras/measureSchedule.js";
+import { redactCredentials } from "./redactText.js";
 
 // configFileMode 0600: owner-only, and set here rather than chmod-ed
 // afterwards -- see activityLog.js for why that distinction matters.
 const store = new Store({ name: "cloud", configFileMode: 0o600 });
 
 // Defaults to the real production console -- same pattern as auth.js's
-// SUPABASE_URL/SUPABASE_ANON_KEY, overridable via env var for local dev
+// database.js's built-in project, overridable via env var for local dev
 // against `pnpm dev`'s localhost:3000, never the other way around.
 //
 // Found 2026-09-05 while QCing the Disconnect feature: this used to
@@ -50,7 +54,7 @@ const store = new Store({ name: "cloud", configFileMode: 0o600 });
 // as a generic "TypeError: fetch failed" (a real connection refusal to
 // a port nothing was listening on), not an HTTP error, so it looked
 // environmental at first rather than a wrong URL.
-const DEFAULT_CONSOLE_URL = process.env.PIC_VISION_CLOUD_URL || "https://console.picvisionai.com";
+export const DEFAULT_CONSOLE_URL = process.env.PIC_VISION_CLOUD_URL || "https://console.picvisionai.com";
 
 // 30s until 2026-09-20. Each tick costs TWO cloud-function calls (the
 // command sweep below and the heartbeat itself), so one always-on agent
@@ -159,6 +163,14 @@ let lastAttemptOk = null;
 // different thing from one that checked in an hour ago, and the operator
 // needs to tell them apart.
 let lastHeartbeatAt = null;
+// The console's minimum desktop version (operator 2026-11-16), from every heartbeat reply: below it, players
+// can't start new check-ins on this machine's courts, and the app shows a must-update banner.
+let updateRequired = false;
+let minimumVersion = null;
+
+// Called when a heartbeat reply moves the app to another database (database.js); main.js reconnects.
+let onDatabaseMoved = null;
+export function whenDatabaseMoves(fn) { onDatabaseMoved = fn; }
 
 // Removed from the venue in the console (2026-09-29). A removed machine's
 // token is refused (401) on every heartbeat, forever; before this it kept
@@ -185,10 +197,12 @@ let removedFromVenue = false;
  * The renderer gets state, not a message it would be tempted to print.
  */
 export function getHeartbeatState() {
-  return { lastAttemptOk, lastHeartbeatAt, removed: removedFromVenue };
+  return { lastAttemptOk, lastHeartbeatAt, removed: removedFromVenue, updateRequired, minimumVersion };
 }
 
 function resetHealth() {
+  updateRequired = false;
+  minimumVersion = null;
   lastAttemptOk = null;
   lastHeartbeatAt = null;
   consecutiveRejections = 0;
@@ -226,34 +240,29 @@ export function getOtherAgentNames() {
 //   - never measured, or missing fields this camera type can supply
 //   - the ONVIF-reported (configured) rate changed since we last measured,
 //     which IS the "someone changed the setting" signal
-//   - the measurement has simply gone stale
+//   - the measurement has gone stale: after a minute while the camera
+//     settles, after 10 minutes once it has (cameras/measureSchedule.js)
 //
 // Skipped while a camera is recording: the probe opens a second RTSP
 // session and some cameras allow only one. A finished recording is
 // re-measured on stop anyway (runCommand), which is better evidence.
-const MEASURE_TTL_MS = 10 * 60 * 1000;
+const APP_STARTED_AT = Date.now();
 
 // Only to stop two probes racing for the same camera -- never to stop a
 // repeat, which was the original bug.
 const measuringNow = new Set();
 
-function needsMeasuring(camera) {
-  const p = camera.profile ?? {};
-  if (p.measuredFps == null) return true;
-  if (camera.connectionType !== "onvif"
-      && (p.codec == null || p.width == null || p.height == null || p.bitrateKbps == null)) return true;
-  // A changed configured rate means the camera was reconfigured, so the
-  // stored measurement describes the old setting and must not outlive it.
-  // This matters because effectiveFps() prefers the measured value: a
-  // stale one would override the fresh configured one indefinitely.
-  if (p.measuredAtFps != null && p.fps != null && p.measuredAtFps !== p.fps) return true;
-  if (!p.measuredAt) return true;
-  return Date.now() - new Date(p.measuredAt).getTime() > MEASURE_TTL_MS;
+// A start its stored reading would refuse gets one fresh look first: that
+// reading may be a settling stream or a blip from up to 10 minutes ago.
+async function checkedBeforeStart(camera) {
+  if (!needsCheckBeforeStart(camera)) return camera;
+  await refreshMeasuredProfile(camera, { force: true });
+  return listCameras().find((c) => c.id === camera.id) ?? camera;
 }
 
-async function refreshMeasuredProfile(camera) {
+async function refreshMeasuredProfile(camera, { force = false } = {}) {
   if (measuringNow.has(camera.id) || isRecording(camera.id)) return;
-  if (!needsMeasuring(camera)) return;
+  if (!force && !needsMeasuring(camera, { now: Date.now(), appStartedAt: APP_STARTED_AT })) return;
 
   // A sample clip is a local file (milliseconds); a live camera means
   // holding its stream open for a few seconds. Both land in the same
@@ -265,7 +274,7 @@ async function refreshMeasuredProfile(camera) {
 
   measuringNow.add(camera.id);
   try {
-    const measured = await measureStreamProfile(source, { transport: rtspTransportFor(camera) });
+    const measured = await measureStreamProfile(source, { seconds: PROBE_SECONDS, timeoutMs: (PROBE_SECONDS + 15) * 1000, transport: rtspTransportFor(camera) });
     if (!measured) return;
     const { fps, ...rest } = measured;
     // An ONVIF camera already reported codec/resolution/bitrate, and those
@@ -436,7 +445,7 @@ export async function registerAgentOnce(accessToken, userId, consoleUrl, timeout
     // both mean the same thing to an operator -- the console couldn't be
     // reached -- so both fall into the same "network" bucket rather than
     // needing their own message.
-    logEvent("cloud_register_failed", "Couldn't reach the cloud console to connect this machine",
+    logEvent("cloud_register_failed", msg("log.registerUnreachable"),
       `${consoleUrl}: ${err.message}`);
     throw new Error("network");
   }
@@ -450,12 +459,13 @@ export async function registerAgentOnce(accessToken, userId, consoleUrl, timeout
     // from the console, and IS worth keeping close to verbatim -- so it
     // goes to the log too, but classified as "auth" for the plain-language
     // side rather than folded into the same generic bucket as a 500.
-    logEvent("cloud_register_failed", "Connecting this machine to the cloud console failed",
+    logEvent("cloud_register_failed", msg("log.registerFailed"),
       `HTTP ${res.status}: ${body.error || "(no error body)"}`);
     throw new Error(res.status >= 500 ? "server" : "auth");
   }
 
   store.delete("disconnectedByUser"); // a deliberate reconnection
+  followVenueLanguage(body.brandLanguage);
   const connection = {
     consoleUrl,
     agentId: body.agentId,
@@ -478,7 +488,7 @@ export async function registerAgentOnce(accessToken, userId, consoleUrl, timeout
   // claim a working link before one heartbeat has proved it (PIC-92). Also
   // how Reconnect clears "removed".
   resetHealth();
-  logEvent("cloud_connected", `Connected to the cloud console (${body.brandName})`);
+  logEvent("cloud_connected", msg("log.cloudConnected", { brand: body.brandName }));
   startHeartbeatLoop();
   return connection;
 }
@@ -562,7 +572,7 @@ async function cameraStatuses() {
     const previous = lastCameraStatus.get(c.id);
     if (previous && previous !== status) {
       if (status === "online") {
-        logEvent("camera_online", `${c.label} came back online`);
+        logEvent("camera_online", msg("log.cameraOnline", { label: c.label }));
       } else {
         // Say WHY, and carry the raw message as the detail line. Without
         // this the log said "went offline" for a camera that had answered
@@ -571,7 +581,7 @@ async function cameraStatuses() {
         // inside the app. The badge stays two words; this is where the
         // detail lives (Log tab rows expand).
         const { state, detail } = classifyProbeError(results[i].reason, c.connectionType);
-        logEvent("camera_offline", describeProbeState(state, c.label), detail);
+        logEvent("camera_offline", probeStateMsg(state, c.label), detail);
       }
     }
     lastCameraStatus.set(c.id, status);
@@ -638,25 +648,31 @@ export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
       // isn't retried forever -- surfaces in status() instead of
       // silently hammering an endpoint that will never accept it again.
       console.error(`[cloud] heartbeat rejected: HTTP ${res.status}`);
-      if (lastAttemptOk !== false) logEvent("cloud_disconnected", "Lost connection to the cloud console", `HTTP ${res.status}`);
+      if (lastAttemptOk !== false) logEvent("cloud_disconnected", msg("log.cloudLost"), `HTTP ${res.status}`);
       lastAttemptOk = false;
       consecutiveRejections = res.status === 401 ? consecutiveRejections + 1 : 0;
       if (consecutiveRejections >= REJECTIONS_BEFORE_REMOVED && !removedFromVenue) {
         removedFromVenue = true;
         stopHeartbeatLoop();
-        logEvent("cloud_removed", `This machine was removed from ${connection.brandName ?? "its venue"} in the cloud console`,
-          "It has stopped reporting. Recordings on this machine are kept. Reconnect it from the This machine page if that was a mistake.");
+        logEvent("cloud_removed", connection.brandName
+            ? msg("log.cloudRemoved", { brand: connection.brandName })
+            : msg("log.cloudRemovedNoBrand"),
+          msg("log.cloudRemovedDetail"));
       }
       return;
     }
     consecutiveRejections = 0;
-    if (lastAttemptOk === false) logEvent("cloud_connected", "Reconnected to the cloud console");
+    if (lastAttemptOk === false) logEvent("cloud_connected", msg("log.cloudReconnected"));
     lastAttemptOk = true;
     lastHeartbeatAt = new Date().toISOString();
     // Keeps a Settings-page rename on the console reaching this already-
     // paired agent within one heartbeat cycle, instead of only ever
     // reflecting whatever the brand was named at pairing time.
     const body = await res.json().catch(() => ({}));
+    followVenueLanguage(body.brandLanguage);
+    if (typeof body.updateRequired === "boolean") updateRequired = body.updateRequired;
+    minimumVersion = typeof body.minimumVersion === "string" ? body.minimumVersion : null;
+    if (adoptDatabase(body.database)) onDatabaseMoved?.();
     if ((typeof body.brandName === "string" && body.brandName !== connection.brandName)
       || (typeof body.brandTimezone === "string" && body.brandTimezone !== connection.brandTimezone)) {
       saveConnection({
@@ -692,7 +708,7 @@ export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
     // logged, not thrown; the loop just tries again next interval rather
     // than crashing the agent over a transient network blip.
     console.error(`[cloud] heartbeat failed: ${err.message}`);
-    if (lastAttemptOk !== false) logEvent("cloud_disconnected", "Lost connection to the cloud console", err.message);
+    if (lastAttemptOk !== false) logEvent("cloud_disconnected", msg("log.cloudLost"), err.message);
     lastAttemptOk = false;
   }
 }
@@ -804,7 +820,7 @@ async function completeCommand(connection, commandId, status, result) {
       signal: AbortSignal.timeout(CONSOLE_REQUEST_TIMEOUT_MS),
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${connection.apiToken}` },
-      body: JSON.stringify({ status, result: result ?? null }),
+      body: JSON.stringify({ status, result: redactCredentials(result ?? null) }),
     });
   } catch (err) {
     console.error(`[cloud] reporting command result failed: ${err.message}`);
@@ -839,7 +855,7 @@ async function runCommand(command) {
     if (current && startMatchesCurrent(command.params, readSessionMeta(current))) {
       return { outDir: current, alreadyRecording: true };
     }
-    const started = await startRecording(camera);
+    const started = await startRecording(await checkedBeforeStart(camera));
     // The playing session the console issued with this start (ADR-128):
     // every upload of this recording, whole or in parts, carries it back.
     try {
@@ -862,8 +878,8 @@ async function runCommand(command) {
     // camera is recording now (see stopTargets).
     const current = activeOutDir(camera.id);
     if (current && !stopTargets(command.params, readSessionMeta(current))) {
-      logEvent("recording_stop_skipped", `Kept recording ${camera.label}`,
-        "A booking ended, but the recording running now belongs to a different session.");
+      logEvent("recording_stop_skipped", msg("log.stopSkipped", { label: camera.label }),
+        msg("log.stopSkippedDetail"));
       return { stopped: false, skipped: "the current recording belongs to a different session" };
     }
     const result = await stopRecording(camera.id);
@@ -962,7 +978,7 @@ function sendRecordingToCloud(camera, recordingDir, sessionIdOverride) {
     cameraLabel: camera.label,
   }).catch((err) => {
     console.error(`[cloud] scheduled send failed for ${camera.label}: ${err.message}`);
-    logEvent("pipeline_failed", `${camera.label} scheduled upload failed`, err.message);
+    logEvent("pipeline_failed", msg("log.scheduledUploadFailed", { label: camera.label }), err.message);
   });
 }
 
@@ -1030,10 +1046,10 @@ export async function bookingEndTick(now = Date.now()) {
       if (activeOutDir(camera.id) === note.outDir) {
         const result = await stopRecording(camera.id);
         if (!result.stopped) continue; // being stopped elsewhere right now; next tick
-        logEvent("recording_stopped", `Stopped ${camera.label} at the end of its booking`, note.outDir);
+        logEvent("recording_stopped", msg("log.bookingStopped", { label: camera.label }), note.outDir);
       }
       if (!newestSegment(note.outDir)) {
-        logEvent("pipeline_failed", `${camera.label}: nothing was recorded for this booking, so nothing was sent`, note.outDir);
+        logEvent("pipeline_failed", msg("log.bookingNothingRecorded", { label: camera.label }), note.outDir);
         forgetBookingRecording(note);
         continue;
       }
@@ -1050,7 +1066,7 @@ export async function bookingEndTick(now = Date.now()) {
       }
       if (bookingSendsInFlight.has(note.outDir) || isPipelineRunning(uploadDir)) continue;
       if (!sendDue(note, now)) continue;
-      if (note.lastSendAt) logEvent("pipeline_started", `Trying again to send ${camera.label}'s booking`, note.outDir);
+      if (note.lastSendAt) logEvent("pipeline_started", msg("log.bookingRetrySend", { label: camera.label }), note.outDir);
       updateBookingRecording(note, { stopped: true, lastSendAt: now });
       bookingSendsInFlight.add(note.outDir);
       // Not awaited: an upload takes as long as the uplink needs. Whether it
@@ -1085,11 +1101,11 @@ export async function recoverRecordingsAfterRestart(now = Date.now()) {
     } else if (action === "resume") {
       const camera = cameras.find((c) => c.id === note.cameraId);
       try {
-        await startRecording(camera, { resumeInto: note.outDir });
+        await startRecording(await checkedBeforeStart(camera), { resumeInto: note.outDir });
       } catch (err) {
         // Keep the note: at the booking's end, bookingEndTick sends what
         // was recorded before the restart.
-        logEvent("recording_failed", `${camera.label} couldn't pick its booking back up after the app restarted`, err.message);
+        logEvent("recording_failed", msg("log.bookingNotResumed", { label: camera.label }), err.message);
       }
     }
   }
@@ -1105,7 +1121,7 @@ const partsInFlight = new Set();
 
 function sendPart(camera, recordingDir, part) {
   partsInFlight.add(part.dir);
-  logEvent("pipeline_started", `Sending ${camera.label} ${part.name} (${part.segments.length} x ${SEGMENT_MINUTES} min)`);
+  logEvent("pipeline_started", msg("log.sendingPart", { label: camera.label, part: part.name, n: part.segments.length, minutes: SEGMENT_MINUTES }));
   Promise.resolve(sendRecordingToCloud(camera, part.dir, partSessionId(camera.label, recordingDir, part.name)))
     .finally(() => partsInFlight.delete(part.dir));
 }
@@ -1165,6 +1181,32 @@ export async function autoSplitTick() {
   } finally {
     autoSplitTickRunning = false;
   }
+  await resendStrandedParts().catch((err) => console.error(`[autosplit] resend sweep: ${err.message}`));
+}
+
+// Parts of finished recordings that never reached the console, or whose
+// upload gave up: sent again until they do. The pass in sendDueParts only
+// covers the recording in progress, so a part stranded by an internet drop
+// stayed on the venue machine for good once its recording ended (PGC
+// 2026-11-24: parts 3-12 of the 10:00 session).
+const lastResendAt = new Map();
+
+async function resendStrandedParts(now = Date.now()) {
+  if (!getCloudConnection()?.apiToken) return;
+  const isRunning = (dir) => isPipelineRunning(dir) || partsInFlight.has(dir);
+  for (const camera of listCameras()) {
+    if (camera.connectionType === "sampleClip") continue;
+    for (const recording of recentFinishedRecordings(listRecordings(camera), now)) {
+      const uploadDir = uploadDirFor(recording.dir);
+      await serialized(async () => {
+        for (const part of unsentParts(uploadDir, isRunning)) {
+          if (now - (lastResendAt.get(part.dir) ?? 0) < RESEND_EVERY_MS) continue;
+          lastResendAt.set(part.dir, now);
+          sendPart(camera, uploadDir, part);
+        }
+      });
+    }
+  }
 }
 
 /** "Send what's recorded so far": every finished, unsent segment of this camera's recording goes out now as a part. */
@@ -1172,8 +1214,8 @@ export async function autoSplitSendNow(cameraId) {
   const camera = listCameras().find((c) => c.id === cameraId);
   if (!camera) throw new Error("Camera not found");
   const dir = activeOutDir(cameraId);
-  if (!dir) throw new Error(`${camera.label} isn't recording`);
-  if (!getAutoSplitMinutes()) throw new Error("Turn on sending in parts in Settings first");
+  if (!dir) throw new Error(tm("main.parts.notRecording", { label: camera.label }));
+  if (!getAutoSplitMinutes()) throw new Error(tm("main.parts.turnOn"));
   await ensureLocalProxySegments(dir, { stillRecording: true });
   const sent = await sendDueParts(camera, uploadDirFor(dir), { stillRecording: true, flush: true });
   return { sent };

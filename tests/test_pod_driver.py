@@ -284,15 +284,15 @@ def test_the_shared_files_the_pod_reads_are_covered_by_its_read_credential():
 
 def test_every_reel_the_pod_uploads_lands_in_its_venues_reel_folder():
     # The write credential covers <brand>/reels/ and nothing else. Every
-    # upload_file call must use a key built under that prefix, or the final
-    # upload of a real job 403s -- the most expensive place to find out.
+    # upload must use a key built under that prefix, or the final upload of
+    # a real job 403s -- the most expensive place to find out.
+    assert pod_driver.reel_key("abc") == f"{pod_driver.BRAND_ID}/reels/abc.mp4"
     source = inspect.getsource(pod_driver.run)
-    # upload_file(os.path.join(...), OUTPUT_BUCKET, <key var>) -- the join()
-    # has its own parentheses, so a plain [^)]* would stop inside it.
-    uploads = re.findall(r"s3_out\.upload_file\(os\.path\.join\([^)]*\),\s*OUTPUT_BUCKET,\s*(\w+)\)", source)
-    assert len(uploads) == 3, f"expected the full, top-rally and burst uploads, found {uploads}"
-    for var in uploads:
-        assert re.search(rf'{var}\s*=\s*f"\{{BRAND_ID\}}/reels/', source), f"{var} is not built under <brand>/reels/"
+    # The uploads are the (path, key) pairs in `files`: every rally clip, keyed by reel_key
+    # (a part's own full reel and quick hits are no longer made, operator 2026-11-25).
+    files = source[source.index("files = "):source.index("upload_pool = ")]
+    assert re.findall(r"\(os\.path\.join\([^)]*\),\s*(\w+(?:\(\w+\))?)\)", files) == ["reel_key(cid)"]
+    assert "BRAND_ID}/reels" not in source, "a key is built by hand instead of reel_key"
 
 
 def test_reads_use_the_read_client_and_writes_use_the_write_client():
@@ -301,8 +301,16 @@ def test_reads_use_the_read_client_and_writes_use_the_write_client():
     source = inspect.getsource(pod_driver.run)
     assert not re.search(r"s3_out\.download_file", source)
     assert not re.search(r"s3_in\.upload_file", source)
-    assert len(re.findall(r"s3_in\.download_file", source)) == 3
-    assert len(re.findall(r"s3_out\.upload_file", source)) == 3
+    assert len(re.findall(r"s3_in\.download_file", source)) == 2
+    # Every reel goes up through one call, submitted to the upload pool with the write client.
+    assert re.findall(r"s3_out\.upload_file", source) == ["s3_out.upload_file"]
+    assert re.search(r"submit\(s3_out\.upload_file, path, OUTPUT_BUCKET, key\)", source)
+    # The ball model's download moved into fetch_weights (2026-11-12): run()
+    # must hand it the read client, and it must only read with it.
+    assert re.search(r"fetch_weights\(s3_in,", source)
+    weights = inspect.getsource(pod_driver.fetch_weights)
+    assert len(re.findall(r"s3_in\.download_file", weights)) == 2      # .tar and .pt branches
+    assert not re.search(r"upload_file|s3_out", weights)
 
 
 # --- NVENC -> libx264 fallback (2026-09-21) ---------------------------------
@@ -624,17 +632,45 @@ def _done_marker_in_tmp(monkeypatch, tmp_path):
     monkeypatch.setattr(pod_driver, "DONE_MARKER", str(tmp_path / "pod_driver_done"))
 
 
-def test_the_ball_detector_runs_at_the_low_threshold_and_is_then_cut_per_video():
-    # One inference pass at HEAT_LOW, then src/ball_threshold.py decides, per video, whether
-    # the strict value is kept (a venue that already detects well) or the low one is used.
-    assert pod_driver.HEAT_LOW < pod_driver.HEAT_HIGH
+def test_the_ball_detector_runs_at_productions_single_cut():
+    # 2026-11-12 (operator): k14 at production's 0.5, which the hit finder was judged on.
+    # The per-video step stays wired (HEAT_LOW < HEAT_HIGH turns it back on); at equal
+    # values it changes nothing.
+    assert pod_driver.HEAT_LOW == pod_driver.HEAT_HIGH == 0.5
     source = inspect.getsource(pod_driver.run)
     assert '"--heat-threshold", str(HEAT_LOW)' in source
     assert "apply_adaptive_threshold(csv_path, csv_path, high=HEAT_HIGH" in source
 
 
-def test_the_ball_model_is_sent_the_court_not_the_whole_frame():
-    # pod_infer maps the crop's detections back to calibration pixels, so every consumer is unchanged;
-    # dropping this flag silently returns to the whole-frame run that loses the far-side ball.
-    assert pod_driver.CROP_TO_COURT is True
+def test_the_ball_model_sees_the_whole_frame_with_k14():
+    # 2026-11-12 (operator): the Court 3 crop went with the unfinished Court 3 weights; k14
+    # runs on the whole frame, as production and as the hit finder was judged on. The flag
+    # stays wired for the Court 3 work.
+    assert pod_driver.CROP_TO_COURT is False
+    assert "k14" in pod_driver.WEIGHTS_R2_KEY
     assert '"--crop-to-court"' in inspect.getsource(pod_driver.run)
+
+
+def _write_predictions(path, xs):
+    with open(path, "w") as f:
+        f.write("Frame,Visibility,X,Y\n")
+        for i, x in enumerate(xs):
+            f.write(f"{i},1,{x},{1080 * 0.6}\n" if x is not None else f"{i},0,-1,-1\n")
+
+
+def test_clip_two_ball_rates_reads_the_track_in_calibration_pixels(tmp_path):
+    # pod_infer writes predictions in calibration pixels on the pod; a 720p
+    # video (never opened here) must not rescale them. Court 0..20 ft spans
+    # x = 0..1920 px through this calibration, so 288 px is 3 ft, 1632 px 17 ft.
+    calib = {"calibration_resolution": [1920, 1080],
+             "homography": [[20 / 1920, 0, 0], [0, 44 / 1080, 0], [0, 0, 1]]}
+    csv_path = str(tmp_path / "p.csv")
+    _write_predictions(csv_path, [288, 1632] * 30 + [960 + i for i in range(60)])
+    clips = [{"file": "warmup.mp4", "start": 0.0, "end": 59 / 30}, {"file": "point.mp4", "start": 2.0, "end": 4.0}]
+    got = pod_driver.clip_two_ball_rates("/not/opened.mp4", csv_path, calib, clips)
+    assert got["warmup.mp4"] == pytest.approx(59 / (59 / 30), rel=1e-3)
+    assert got["point.mp4"] == 0
+
+
+def test_clip_two_ball_rates_never_costs_the_reel():
+    assert pod_driver.clip_two_ball_rates("/no/such/video.mp4", "/no/such.csv", {}, [{"file": "a", "start": 0, "end": 1}]) == {}

@@ -1,10 +1,10 @@
 {
   "name": "pic-vision-desktop",
-  "version": "1.10.5",
+  "version": "1.14.1",
   "description": "Venue owner desktop client: camera discovery/management for pic-vision (STRATEGY.md §5)",
   "author": "picvision ai",
   "private": true,
-  "desktopName": "Pic Vision Camera Manager",
+  "desktopName": "PicVision Desktop App",
   "main": "electron/main.js",
   "type": "module",
   "scripts": {
@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "com.picvisionai.desktop",
-    "productName": "Pic Vision Camera Manager",
+    "productName": "PicVision Desktop App",
     "icon": "build/icon.png",
     "files": [
       "dist/**/*",
@@ -41,11 +41,11 @@
       ],
       "category": "public.app-category.utilities",
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "Pic Vision Camera Manager uses your local network to find and connect to your cameras."
+        "NSLocalNetworkUsageDescription": "PicVision Desktop App uses your local network to find and connect to your cameras."
       },
       "identity": null,
       "hardenedRuntime": false,
-      "artifactName": "PicVision-CameraManager-${version}-${arch}.${ext}"
+      "artifactName": "PicVision-DesktopApp-${version}-${arch}.${ext}"
     },
     "win": {
       "target": [
@@ -54,7 +54,7 @@
         }
       ],
       "signAndEditExecutable": false,
-      "artifactName": "PicVision-CameraManager-${version}-${arch}.${ext}"
+      "artifactName": "PicVision-DesktopApp-${version}-${arch}.${ext}"
     },
     "linux": {
       "target": "AppImage",
@@ -62,7 +62,7 @@
     }
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.0",
+    "@fontsource/archivo": "^5.3.0",
     "@phosphor-icons/web": "^2.1.2",
     "@supabase/supabase-js": "^2.116.0",
     "electron-store": "^10.0.0",
@@ -75,7 +75,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
-    "electron": "^44.10.0",
+    "electron": "^44.11.3",
     "electron-builder": "^26.15.3",
     "eslint": "^10.11.0",
     "globals": "^17.12.0",

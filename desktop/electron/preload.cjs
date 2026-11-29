@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld("cameraAPI", {
   updateAddress: (id, hostname, port) => ipcRenderer.invoke("cameras:updateAddress", id, hostname, port),
   testConnection: (config) => ipcRenderer.invoke("cameras:testConnection", config),
   revealStreamUri: (id) => ipcRenderer.invoke("cameras:revealStreamUri", id),
+  openDeviceWebPage: (host) => ipcRenderer.invoke("cameras:openDeviceWebPage", host),
+  openWebPage: (id) => ipcRenderer.invoke("cameras:openWebPage", id),
   // No options anymore -- scanSettings.js (extra ranges + timeout) is the
   // single source of truth main.js's own handler reads internally now,
   // same pattern as getNetworkInfo() already being computed server-side.
@@ -40,6 +42,15 @@ contextBridge.exposeInMainWorld("cameraAPI", {
   parseRtspUrl: (raw, fallbackUsername, fallbackPassword) =>
     ipcRenderer.invoke("cameras:parseRtspUrl", raw, fallbackUsername, fallbackPassword),
   addSampleClip: (config) => ipcRenderer.invoke("cameras:addSampleClip", config),
+});
+
+contextBridge.exposeInMainWorld("languageAPI", {
+  get: () => ipcRenderer.invoke("language:get"),
+  onChange: (callback) => {
+    const listener = (_event, lang) => callback(lang);
+    ipcRenderer.on("language:changed", listener);
+    return () => ipcRenderer.removeListener("language:changed", listener);
+  },
 });
 
 contextBridge.exposeInMainWorld("powerAPI", {

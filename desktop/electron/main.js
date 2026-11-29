@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain, shell } from "electron";
+import { cameraWebPageUrl } from "./cameraWebPage.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { discoverCameras } from "./cameras/discovery.js";
@@ -32,19 +33,21 @@ import { secureStoreFiles } from "./storeFiles.js";
 import { stopAllRecordings, recordingStatus, listRecordings, discardAllSnapshots, isRecording, activeOutDir, uploadDirFor } from "./capture.js";
 import { ensureLocalProxySegments } from "./localProxy.js";
 import { runCloudJob, pipelineStatus, pipelineStatusForRecording, cancelCloudJob } from "./pipeline.js";
-import { disconnectCloud, getCloudConnection, startHeartbeatLoop, getAgentName, setAgentName, getOtherAgentNames, getOrCreateDeviceId, getCalibrationState, calibrationKnown, processCommandsNow, getHeartbeatState, autoSplitTick, autoSplitSendNow, bookingEndTick, recoverRecordingsAfterRestart } from "./cloud.js";
+import { DEFAULT_CONSOLE_URL, disconnectCloud, getCloudConnection, startHeartbeatLoop, whenDatabaseMoves, getAgentName, setAgentName, getOtherAgentNames, getOrCreateDeviceId, getCalibrationState, calibrationKnown, processCommandsNow, getHeartbeatState, autoSplitTick, autoSplitSendNow, bookingEndTick, recoverRecordingsAfterRestart } from "./cloud.js";
 import { getAutoSplitMinutes, setAutoSplitMinutes, partSessionId } from "./autoSplit.js";
 import { applyPowerSettings, getPowerSettings, setKeepAwake, setOpenAtLogin } from "./power.js";
-import { signIn, signOut, getSession, getBrand, registerDevice, registrationStatus, resolveRegistrationForSession, currentAccessToken, SUPABASE_URL, SUPABASE_ANON_KEY } from "./auth.js";
+import { signIn, signOut, getSession, getBrand, registerDevice, registrationStatus, resolveRegistrationForSession, currentAccessToken, expireAccessToken } from "./auth.js";
+import { askConsoleForDatabase, currentDatabase } from "./database.js";
 import { startCommandChannel, stopCommandChannel } from "./commandChannel.js";
 import { retentionSweep, retentionSummary } from "./recordingRetention.js";
 import { capture, shutdownAnalytics, isFeatureEnabled } from "./analytics.js";
 import { startLiveView, stopLiveView } from "./liveview.js";
-import { getEvents, clearEvents, logEvent } from "./activityLog.js";
+import { getEvents, clearEvents, logEvent, msg } from "./activityLog.js";
 import { runChecks } from "./diagnostics.js";
 import { runBandwidthTest, bandwidthStatus } from "./bandwidth.js";
 import { createTray, destroyTray } from "./tray.js";
 import { installCrashReporting } from "./crashReport.js";
+import { getLanguage, onLanguageChange, tm } from "./language.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -78,8 +81,8 @@ async function syncCommandChannel() {
   if (!connection?.agentId) return stopCommandChannel();
   try {
     await startCommandChannel({
-      url: SUPABASE_URL,
-      anonKey: SUPABASE_ANON_KEY,
+      url: currentDatabase().url,
+      anonKey: currentDatabase().key,
       agentId: connection.agentId,
       getAccessToken: currentAccessToken,
       onCommand: () => { processCommandsNow().catch(() => {}); },
@@ -143,8 +146,30 @@ function registerCameraHandlers() {
   ipcMain.handle("cameras:revealStreamUri", async (_event, id) => {
     return revealStreamUri(id);
   });
+  // The camera's own web page in the browser (cameraWebPage.js): an address
+  // from the add form, or a stored camera by id, read here as live view does.
+  ipcMain.handle("cameras:openDeviceWebPage", async (_event, host) => {
+    const url = cameraWebPageUrl(host);
+    if (!url) throw new Error(tm("main.webPage.badAddress"));
+    await shell.openExternal(url);
+  });
+  ipcMain.handle("cameras:openWebPage", async (_event, id) => {
+    const camera = listCameras().find((c) => c.id === id);
+    const url = cameraWebPageUrl(camera?.hostname);
+    if (!url) throw new Error(tm("main.webPage.badAddress"));
+    await shell.openExternal(url);
+  });
   ipcMain.handle("cameras:add", async (_event, config) => {
-    return publicCamera(await addCamera(config));
+    try {
+      return publicCamera(await addCamera(config));
+    } catch (err) {
+      // Resolves with a classification instead of rejecting, but only for
+      // this one state -- the renderer's RTSP fallback ladder depends on
+      // every other failure still rejecting exactly as before.
+      const { state, detail } = classifyProbeError(err, "onvif");
+      if (state === "untrustedCert") return { untrustedCert: true, detail };
+      throw err;
+    }
   });
   ipcMain.handle("cameras:remove", async (_event, id) => {
     return removeCamera(id);
@@ -201,7 +226,7 @@ function registerCameraHandlers() {
     const automaticRanges = info.networks?.length
       ? info.networks
       : info.cidr ? [{ cidr: info.cidr, addresses: [info.address] }] : [];
-    if (automaticRanges.length === 0) throw new Error("No active IPv4 network found to scan");
+    if (automaticRanges.length === 0) throw new Error(tm("main.noIpv4"));
     const timeoutMs = getTimeoutMs();
     // Started now, awaited after the sweep: SSDP is a fixed listening
     // window, so running it alongside the port scan costs nothing, and
@@ -274,7 +299,7 @@ function registerCameraHandlers() {
   // one the renderer gets to name.
   ipcMain.handle("cameras:explainEmptyScan", async () => {
     const { cidr, address } = getNetworkInfo();
-    return explainEmptyScan({ cidr, address });
+    return explainEmptyScan({ cidr, address }, (key, vars) => tm(key, vars));
   });
   // RTSP-direct fallback (2026-09-01) -- for cameras where ONVIF doesn't
   // work at all but a real stream exists anyway. See store.js's own
@@ -323,7 +348,7 @@ function registerCameraHandlers() {
         signal: AbortSignal.timeout(10_000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return updateState(current, await res.json());
+      return updateState(current, await res.json(), process.platform === "win32" ? "windows" : "mac");
     } catch (err) {
       // Offline venue, DNS, console down. Reported as "couldn't check",
       // never as "up to date".
@@ -605,6 +630,14 @@ function registerWindowControlHandlers() {
   ipcMain.handle("app:reportRendererError", async (_event, message, stack) => {
     recordExit("renderer-error", { message, stack });
   });
+  // The saved language (or the system's, else Traditional Chinese) and its
+  // change. `lang` is a string checked against the supported list in
+  // language.js -- no stored entity, nothing to restore.
+  ipcMain.handle("language:get", async () => getLanguage());
+  // The venue changed its language in the console: every window redraws in it.
+  onLanguageChange((lang) => {
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send("language:changed", lang);
+  });
   ipcMain.handle("window:minimize", () => focused()?.minimize());
   ipcMain.handle("window:maximize", () => {
     const win = focused();
@@ -733,6 +766,14 @@ app.whenReady().then(() => {
   recoverRecordingsAfterRestart()
     .catch((err) => console.error(`[recordings] recovery after restart failed: ${err.message}`))
     .finally(() => {
+      // The console moved the venue to another database: renew the session there and reconnect the command channel.
+      const databaseMoved = () => {
+        logEvent("database_moved", msg("log.databaseMoved"));
+        expireAccessToken();
+        syncCommandChannel().catch(() => {});
+      };
+      whenDatabaseMoves(databaseMoved);
+      askConsoleForDatabase(DEFAULT_CONSOLE_URL).then((moved) => { if (moved) databaseMoved(); });
       startHeartbeatLoop(); // no-op if never registered; resumes automatically if it was
       syncCommandChannel().catch(() => {}); // instant commands where possible; the poll is the floor
       // A booking's recording stops on this machine's clock, internet or not.
