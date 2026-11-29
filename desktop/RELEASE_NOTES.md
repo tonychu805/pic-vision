@@ -1,5 +1,33 @@
 # Release notes
 
+## 1.15.0 — 2026-11-29
+
+**4K single-stream cameras now keep their original recording locally and
+send a smaller 720p copy to the cloud.**
+
+- **New: local 720p upload copy for 4K UHD.** After each five-minute segment
+  finishes, the app converts it to 1280×720 while the next segment records.
+  It converts the last segment after recording stops. The original 4K video
+  stays on this computer for high-resolution rally clips and vertical crops.
+  Cameras with their own sub-stream continue to use that stream instead.
+- **New: direct RTSP cameras can use UDP media transport** when TCP does not
+  deliver video packets. The app saves the working transport for recording,
+  live view, snapshots and later checks.
+- **New: per-camera choice to record below 25 fps.** The app warns that
+  rally detection may miss more play; calibration still needs at least 25 fps.
+- **Improved: 4K live preview uses less CPU.**
+
+### Worth knowing
+
+- The 720p copy applies to new single-stream 4K UHD recordings after the
+  app is updated and restarted. Existing recordings keep their original
+  upload path.
+- The 720p conversion was checked against a real five-minute 4K recording:
+  it took about 23 seconds on the test machine and reduced 260 MB to 99 MB.
+  Conversion speed on a venue Mac has not yet been measured.
+- This build is unsigned. On macOS, open it once, then use System Settings
+  → Privacy & Security → Open Anyway if macOS blocks it.
+
 ## 1.14.1 — 2026-11-24
 
 **A fix release: parts that fail to send are sent again, and no longer sit
