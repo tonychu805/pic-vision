@@ -6517,3 +6517,15 @@ Stricter filters (p >= 0.9, ball crosses the net after) leave alternation at 0.3
 - Threshold "any frame of 12": warm-ups 8/10, real 0/8. 240 calls, median 0.26 s each. Answers overall: none 93, one 130, two+ 17.
 - Three "two or more" frames checked by eye: two balls really visible in each (one may be lying on the court, not in play).
 **Caveats.** 20 clips, threshold read off them; one evening, one court. It used the 4K main stream: production pods for PGC see the 720p sub-stream, where the ball would be ~3-4 px in this crop, so the fresh test must also try the sub-stream resolution. A ball lying on the court during a real point would also read "two".
+
+**Jev two-ball count, fresh test (same day; pre-registered in `freepose-staging/jev2ball/fresh/PREREGISTERED.md` before frames or calls): FAIL, narrowly.** Operator labels from dinkcheck/dinkcheck2 (11-16..24): 17 warm-ups, 28 real points. Method and rule frozen from the 11-22 run (any of 12 frames "two or more" = warm-up). 996 calls, 0 errors.
+
+| | warm-ups flagged | real flagged | bar |
+|---|---|---|---|
+| MAIN (own resolution, 2504 wide) | 9/17 | 2/21 | >= 9 and <= 1: FAIL |
+| SUB (downscaled to the 1112x626 sub-stream box, + 7 native) | 10/17 | 3/28 | >= 9 and <= 1: FAIL |
+
+- The sub-stream did no worse than the main stream, so the pod's 720p input is not the obstacle.
+- Real-point false "two" frames, checked by eye (3 frames): a dead ball lying by the net, a ball in a server's hand, balls off court at the sides. Jev counts every ball in view, not balls in play.
+- Warm-ups: only about half show two balls in any of 12 stills (two balls are seldom both clear at one instant).
+**Read.** Jev sees balls well, but "two balls in view" is not "two balls in play". A next version would ask only about balls in the air, or use pairs of frames. That is fitted after looking at these failures, so it needs fresh labels.
