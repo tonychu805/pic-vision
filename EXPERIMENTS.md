@@ -6511,3 +6511,9 @@ Per part rallies YOLO -> new (agreed): 18 -> 10 (8), 17 -> 8 (8), 14 -> 9 (3), 2
 | same-side pairs per min | 41-123 | 8-78 |
 
 Stricter filters (p >= 0.9, ball crosses the net after) leave alternation at 0.35-0.67 for both. **Negative:** the hit finder finds about 1.5 swings/s in real points, more than the real hit rate (inference, not counted by eye), so its single swings are too noisy for a side pattern; it works as rally activity, not as a hit list. Two-ball separation from video needs a detector that sees both balls (ball model retrained with every ball labelled) or a clip classifier trained on warm-up labels.
+
+**Jev counting balls (same day, pre-registered in `freepose-staging/jev2ball/ask_jev.py` before any call): PASS, worth a fresh test.** Same 20 clips; 12 evenly spaced frames each; full-resolution kitchen-area crop of the 2880x1620 main stream (court x -3..23 ft, y ~8..36 ft plus ball height) scaled to 1568 wide, redacted like Jev sheets; jev-1.14.0, one Choice per frame: none / one / two or more pickleballs on the main court. Bar: one threshold on "share of frames answered two or more" flags >= 8/10 warm-ups and <= 1/8 real.
+- Real points: 0 of 96 frames answered "two or more" (0/8 clips). Warm-ups: 13 of 120 frames; 8/10 clips have at least one (8-25% of frames); 2 short ones (17-18 s) have none. The disputed 18:08 clip: 25% and 8% (reads as a warm-up).
+- Threshold "any frame of 12": warm-ups 8/10, real 0/8. 240 calls, median 0.26 s each. Answers overall: none 93, one 130, two+ 17.
+- Three "two or more" frames checked by eye: two balls really visible in each (one may be lying on the court, not in play).
+**Caveats.** 20 clips, threshold read off them; one evening, one court. It used the 4K main stream: production pods for PGC see the 720p sub-stream, where the ball would be ~3-4 px in this crop, so the fresh test must also try the sub-stream resolution. A ball lying on the court during a real point would also read "two".
