@@ -22,6 +22,7 @@ import os from "node:os";
 import { logEvent } from "./activityLog.js";
 import { FFMPEG, FFPROBE } from "./binaries.js";
 import { assertUsableFrameRate } from "./cameras/frameRate.js";
+import { hasLocalProxy, localProxyDir, prepareLocalProxy } from "./localProxy.js";
 import Store from "electron-store";
 
 const IS_WINDOWS = process.platform === "win32";
@@ -527,9 +528,12 @@ export function startRecording(camera, { resumeInto = null } = {}) {
   // this is worth attempting -- a separate remote-controlled flag can be
   // added later if that ever needs to be overridden, but nothing needs it
   // yet.
-  const hasSubStream = Boolean(camera.subStreamUri);
+  // A resumed recording that already chose the local 720p sibling must not
+  // start a newly discovered camera sub-stream into that same folder.
+  const hasSubStream = Boolean(camera.subStreamUri) && !hasLocalProxy(outDir);
   const subOutDir = hasSubStream ? `${outDir}-sub` : null;
   if (hasSubStream) mkdirSync(subOutDir, { recursive: true });
+  prepareLocalProxy(camera, outDir, { resuming: Boolean(resumeInto) });
 
   const startedAt = new Date().toISOString();
   const main = { proc: null, outDir, stderrTail: "", retryTimer: null };
@@ -680,6 +684,7 @@ export function activeRecordingDirs() {
   for (const rec of active.values()) {
     dirs.push(rec.main.outDir);
     if (rec.sub) dirs.push(rec.sub.outDir);
+    if (hasLocalProxy(rec.main.outDir)) dirs.push(localProxyDir(rec.main.outDir));
   }
   return new Set(dirs);
 }
@@ -713,6 +718,7 @@ export function activeOutDir(cameraId) {
 // takes any resolution, and the high-res fetch re-trims main either way.
 export function uploadDirFor(outDir) {
   const subDir = `${outDir}-sub`;
+  if (hasLocalProxy(outDir)) return subDir;
   if (!existsSync(subDir)) return outDir;
   if (existsSync(partsDir(subDir))) return subDir;
   if (existsSync(partsDir(outDir))) return outDir;

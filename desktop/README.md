@@ -966,11 +966,14 @@ matters (e.g. camera IPs aren't fixed/known ahead of time).
 The venue-survey screen: run it standing in the venue with the laptop
 that will actually do the recording, before committing to a pilot.
 
-**Upload speed is the load-bearing one.** Since `ADR-084` this machine
-converts nothing -- it records with `-c copy` and uploads the raw
-segments -- so a whole session leaves the building at full camera
-bitrate. Real recordings measure 1.6-2.8 Mbps per camera, i.e. ~2.5 GB
-for a two-hour single-court session. What that costs:
+**Upload speed is the load-bearing one.** Recording uses `-c copy` so the
+full-resolution original stays on this machine. A new single-stream 4K UHD
+recording also makes a 1280×720 H.264 upload copy from each finished
+five-minute segment while the next segment records. A camera with its own
+sub-stream uploads that stream instead. Other single-stream cameras upload
+their original segments. The estimates below apply to the latter case at
+1.6-2.8 Mbps per camera (about 2.5 GB for a two-hour session); a 4K
+camera's upload rate depends on its scene and the local 720p conversion.
 
 | Upstream (effective) | 2-hour session |
 |---|---|
