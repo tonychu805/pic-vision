@@ -6493,3 +6493,21 @@ Per part rallies YOLO -> new (agreed): 18 -> 10 (8), 17 -> 8 (8), 14 -> 9 (3), 2
 - **Head blur** (archive + Jev sheets, `jev_sheet.head_boxes`): 6,734 on-court people matched across models on 4 PGC parts; head boxes from face joints YOLO 99%, free 100%; the free box covers a median 94% of YOLO's, >= 80% for 92.8%, < 50% for 1.1% (74). Viewed 16 of the 74: none uncovers a face; standing players get a tighter box on the same face, people cut off by the frame edge get a box on their head where YOLO's sat on the floor.
 - **Hit finder v1** (`src/hit_finder_v1.json`) from the new `scripts/export_hit_finder.py`, which first rebuilt v0 from YOLO poses identically (same 100 trees, 4,422 rows). v1: 4,448 rows, 2,633 positives, trees match sklearn to 4.4e-16; carries `pose` and `swing_speed` (0.0506), cut 0.6, gap 3.
 - **Pod path end to end** (`hit_finder.find_rallies`, stride 2, torch 2.1, PGC 09-25 10:01 part 2, 6 labelled): YOLO + v0 12 flagged, 4 real, found 4/6 (highlight-worthy 1/2), pose 92 s; free + v1 14 flagged, 5 real, found 5/6 (2/2), pose 84 s. One part.
+
+**Stage 7: staging A/B, free vs YOLO, full pipeline (2026-11-29).** PGC 11-22 10:01Z (18:01 local), 12 five-minute parts, main-stream file, staging camera `pgc-courtA-warmup-test`, replayed twice through the staging console and pods: free (c602ce2, session f0000000-1122-4000-8000-000000000001) and YOLO (exp/staging-yolo-baseline 2d9565c, session ...0002). Both 12/12 parts done, no errors.
+- Rallies flagged: free 150, YOLO 124. Badges 0 and 0. Pose time per part median free 59 s, YOLO 47 s; per part total median 670 vs 580 s (each part on a different cloud card, so noisy).
+- Operator's verdict by eye on the two top 10s: warm-ups free 6/10 (positions 1, 2, 6, 7, 9, 10), YOLO 5/10 (1, 2, 3, 5, 8). The one-clip gap is the 18:08 moment (417 s), cut almost identically in both, called warm-up on the free page and not on the YOLO page. **Read: a tie on quality; both top 10s are ruined by warm-ups the same way.** Labels: `freepose-staging/warmup_labels_1122_1001.jsonl` (scratch).
+
+## 2026-11-29 — Why the two-ball rule missed the 11-22 warm-ups, and a swing-side test (negative)
+
+**Two-ball rule (v2: >= 20 s and >= 2.4 side-jumps/s) fired on 0 of 274 clips** of the stage-7 A/B. Reran k14 on part 1 locally: rates match the pod's within noise (free #1 146 s: pod 1.70, 4K rerun 1.51, 720p crop like the sub-stream 1.38), so neither the calibration/view box nor the 4K replay input explains it. The ball is seen in 46-62% of frames of these warm-ups. On the 20 labelled top-10 clips, warm-ups score 0.91-2.47 and real points 0.30-1.05; on 11-24 real points reached 2.35. **Read:** the single-ball model mostly sticks to one ball, so the side-jump count is a weak, overlapping proxy; no fixed cut works across evenings.
+
+**Swing-side test (operator's option 1).** Idea: one ball forces the hitting side to alternate; two pairs dinking give same-side swings within a second. Pod-equivalent run (view-box crop, 1080p proxy, k14, YOLOX-m + RTMPose-s, hit finder v1) on parts 1, 2, 3, 7, 8, 9, 11; per clip, accepted hits, side alternation of consecutive hits, same-side pairs 0.3-1.0 s apart. Script `freepose-staging/swing/` (scratch).
+
+| | warm-ups (10) | real points (8) |
+|---|---|---|
+| accepted hits per s | 1.41-2.09 | 0.91-1.69 |
+| consecutive hits switching side | 0.43-0.61 | 0.47-0.61 |
+| same-side pairs per min | 41-123 | 8-78 |
+
+Stricter filters (p >= 0.9, ball crosses the net after) leave alternation at 0.35-0.67 for both. **Negative:** the hit finder finds about 1.5 swings/s in real points, more than the real hit rate (inference, not counted by eye), so its single swings are too noisy for a side pattern; it works as rally activity, not as a hit list. Two-ball separation from video needs a detector that sees both balls (ball model retrained with every ball labelled) or a clip classifier trained on warm-up labels.
