@@ -57,3 +57,25 @@ test("older recordings, lower resolutions, and camera sub-streams keep their upl
     assert.equal(existsSync(localProxyDir(mainDir)), false);
   }
 });
+
+test("the 720p upload copy stays near a sub-stream's bitrate on grainy footage", async (t) => {
+  const root = mkdtempSync(path.join(tmpdir(), "local-proxy-rate-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const mainDir = path.join(root, "recording");
+  mkdirSync(mainDir);
+  assert.equal(prepareLocalProxy({ profile: { width: 3840, height: 2160 } }, mainDir), true);
+  const source = path.join(mainDir, "session-000.mkv");
+  const generated = spawnSync(FFMPEG, [
+    "-nostdin", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=30",
+    "-vf", "noise=alls=40:allf=t", "-t", "12", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18",
+    "-f", "matroska", source,
+  ], { timeout: 60_000 });
+  assert.equal(generated.status, 0, generated.stderr?.toString());
+
+  await ensureLocalProxySegments(mainDir);
+  const probed = spawnSync(FFPROBE, ["-v", "error", "-show_entries", "format=bit_rate", "-of", "csv=p=0",
+    path.join(localProxyDir(mainDir), "session-000.mkv")]);
+  assert.equal(probed.status, 0, probed.stderr?.toString());
+  const mbps = Number(probed.stdout.toString().trim()) / 1e6;
+  assert.ok(mbps <= 3.2, `720p copy at ${mbps.toFixed(2)} Mbps`);
+});

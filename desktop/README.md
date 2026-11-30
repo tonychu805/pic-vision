@@ -969,11 +969,11 @@ that will actually do the recording, before committing to a pilot.
 **Upload speed is the load-bearing one.** Recording uses `-c copy` so the
 full-resolution original stays on this machine. A new single-stream 4K UHD
 recording also makes a 1280×720 H.264 upload copy from each finished
-five-minute segment while the next segment records. A camera with its own
-sub-stream uploads that stream instead. Other single-stream cameras upload
-their original segments. The estimates below apply to the latter case at
-1.6-2.8 Mbps per camera (about 2.5 GB for a two-hour session); a 4K
-camera's upload rate depends on its scene and the local 720p conversion.
+five-minute segment while the next segment records, capped at 2.5 Mbps.
+A camera with its own sub-stream uploads that stream instead. Other
+single-stream cameras upload their original segments at the camera's own
+bitrate. The estimates below apply at 1.6-2.8 Mbps per camera (about 2.5 GB
+for a two-hour session), which covers a sub-stream and a capped 720p copy.
 
 | Upstream (effective) | 2-hour session |
 |---|---|

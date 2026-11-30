@@ -6348,3 +6348,21 @@ Two PGC parts (2026-09-25T08-40 session-002/003, 10 min each, 1080p proxy) repla
 **Side finding:** the hit finder found **18** rallies on the RTX 4000 and **14** on the T4 from the same footage (net-crossing rallies 10 on both; swing candidates 1205 vs 1220). Its output depends on the GPU type. Not caused by this change; worth checking before any comparison across machines.
 
 **Also changed:** a kept machine asks for the session's next part every 5 s instead of 15 s (2a3a291), ~5 s less waiting per part on average (reasoning, not measured).
+
+## 2026-11-30 — Desktop 720p upload copy: bitrate cap
+
+**Why.** v1.15.0 (`3542f9d`) makes a local 720p copy of each segment from single-stream 4K cameras for upload. Each segment's upload now waits for its conversion, so the copy only pays off if it is much smaller than the original.
+
+**Setup.** The app's exact ffmpeg settings (`libx264 -preset superfast -crf 23`, `scale=-2:720:flags=fast_bilinear`) on 60 s samples of three PGC Court A parts (2880x1620 H.264; no true 3840x2160 footage on disk). Then the same settings with `-maxrate 2500k -bufsize 5000k`. Ball model check: k14 via `scripts/pod_infer.py` on 120 s of 11-22 03:01 part 1, both copies, same calib; crossings from `detect_candidates`, rallies from `cluster_crossings(gap_sec=3.0, min_crossings=6)`.
+
+**Results.**
+
+| Part | Original | 720p uncapped | 720p capped |
+|---|---|---|---|
+| 11-23 03:01 p0 | 5.3 Mbps | 6.1 Mbps | 2.55 Mbps |
+| 11-22 03:01 p1 | 7.3 Mbps | 5.3 Mbps | 2.55 Mbps |
+| 11-22 06:01 p1 | 5.0 Mbps | 6.7 Mbps | 2.55 Mbps |
+
+Conversion time, 2 threads on the 16-core workstation: 8.8-10.2 s per 60 s, the same capped or not. Ball seen in 1,493 (uncapped) vs 1,494 (capped) of 3,600 frames, 1,428 at the same spot (≤ 20 px). Net crossings 50 vs 44 (43 matched within 0.3 s; 4 of the 6 lost come in close back-and-forth pairs). Rallies identical: (19.8-23.4), (56.7-62.3) in both.
+
+**Conclusion.** Uncapped, the copy is as large as the original, so it saved no upload time and added the conversion delay. Capped at 2.5 Mbps (a camera sub-stream's rate) it is about 2-3x smaller with the same rallies on this sample. Caveats: one 2-minute sample with only 2 rallies; not measured on true 4K footage or on a venue PC's CPU.
