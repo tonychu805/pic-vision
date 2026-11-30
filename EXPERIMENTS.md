@@ -6529,3 +6529,26 @@ Stricter filters (p >= 0.9, ball crosses the net after) leave alternation at 0.3
 - Real-point false "two" frames, checked by eye (3 frames): a dead ball lying by the net, a ball in a server's hand, balls off court at the sides. Jev counts every ball in view, not balls in play.
 - Warm-ups: only about half show two balls in any of 12 stills (two balls are seldom both clear at one instant).
 **Read.** Jev sees balls well, but "two balls in view" is not "two balls in play". A next version would ask only about balls in the air, or use pairs of frames. That is fitted after looking at these failures, so it needs fresh labels.
+
+## 2026-11-30 — Warm-ups on 68 fresh labelled clips: live checks, Jev v2, second ball from the heat map
+
+**Data.** 68 rally clips ≥ 15 s from the pod-equivalent pipeline (k14, free pose, hit finder v1): 36 from PGC 11-22/11-23 parts never used before (2 dropped as repeats of an older labelled clip) and 32 from 40 PGC September field-test parts drawn at random (seed 20261130). Labelled blind by the operator from playback: SEPT real 20, warmup_pairs 11, other 1; NOV real 23, warmup_pairs 2, other 9, glued 2. Pre-registration: `/mnt/fast_scratch/pic-vision-scratch/warmup-fresh/PREREGISTERED.md` and `secondball/PREREGISTERED.md`. Caveat for every result: the 11 SEPT warm-ups come from 2 recordings (de3d1953 09-25 08:24 and 11:01).
+
+**1. Live two-ball veto (≥ 20 s and rate ≥ 2.4).** Removes 0 of 13 warm-ups, 0 of 43 real. Rates: warm-ups 0.35–1.43, real 0–1.42; no clip of any length reaches 2.4. It does nothing on fresh footage.
+
+**2. Live Jev guardrail** (console `lib/jev.ts` question verbatim, 6-frame redacted sheets from the review copies; veto = real < 0.4 or kind not_play). Removes warm-ups 6/13, other 8/10, glued 0/2, and real 5/43 (4 of them NOV, called not_play). Counting kind "practice" as a veto too would give warm-ups 8/13, real 6/43 (read off this set).
+
+**3. Jev v2 "balls in flight"** (24 stills per clip, kitchen crop, redacted; rule: any frame "two or more"). Result is INCONCLUSIVE by the bar (13 warm-ups < 15), so descriptive only:
+
+| Arm | Warm-ups flagged | Real flagged | SEPT real | NOV real |
+|---|---|---|---|---|
+| v2 SUB (primary) | 9/13 | 6/43 | 0/20 | 6/23 |
+| v2 MAIN | 8/13 | 5/43 | 0/20 | 5/23 |
+| v1 SUB (baseline, any frame) | 12/13 | 13/43 | 5/20 | 8/23 |
+| v1 MAIN | 13/13 | 11/43 | 6/20 | 5/23 |
+
+Every v2 real flag is a single frame. Even at an adequate count, v2 would fail its real-flag bar (6/43 = 14% > 5%). Read-off lead (not a test): v1 SUB with ≥ 6 of 24 frames "two or more" flags warm-ups 9/13, real 0/43 (warm-up counts 24, 19, 17, 9, 9, 8, 7, 6, 6, 5, 5, 3, 0; real max 5).
+
+**4. Second ball from k14's heat map** (copy of pod_infer writing every blob, heat ≥ 0.2; per clip share of frames with two blobs of peak ≥ P on court, opposite sides of x = 10 ft, ≥ 6 ft apart). LEAD by the pre-registered bar. At P = 0.5 (the production heat threshold): SEPT warm-ups 1.1–8.4%, SEPT real 0–0.7%; NOV warm-ups 2.5% and 0.2%, NOV real 0–1.8% (false pairs on hands and shirts, checked by eye). One threshold (1.75%) flags 11/13 warm-ups and 1/43 real. Dropping spots that don't move across ±10 frames changes almost nothing. The real points from the two warm-up recordings both score 0.
+
+**Read.** The live checks leave about half the warm-ups in. Two cheap signals separate them on this set: k14's second blob and Jev v1's frame count. Both thresholds are read off this set, and the warm-ups come from only 2 sessions. Next step is a fresh labelled set with warm-ups from many sessions (NOV-style footage), with the thresholds frozen first.
