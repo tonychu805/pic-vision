@@ -6581,3 +6581,18 @@ By set (classifier): dinkcheck 11/12 vs 1/15 real; dinkcheck2 5/5 vs 3/13; fresh
 **Verdict by the bar: NOT PROMISING** (real flagged 9% > 5%; the threshold set on training sessions let more real through on unseen ones). Descriptive, threshold read off the pooled held-out scores (not a test): AUC classifier 0.970, lead A 0.941, Jev 0.641; at 1/75 real lost it would catch 27/35 warm-ups, at 3/75 it catches 30/35.
 
 **Read.** Combining signals ranks warm-ups well above real points on unseen sessions; the weak part is where to put the cut. Live Jev adds little as a warm-up signal (11% at 5% real). Caveats: warm-ups come from 10 sessions; duration partly reflects how the 11-24 clips were sampled (≥ 25 s oversampled). Next: freeze the model and a stricter cut, then test on fresh 11-29 parts.
+
+## 2026-12-01 — Frozen warm-up classifier on fresh PGC 11-29: INCONCLUSIVE by the bar, precision far off
+
+**Setup** (pre-registered in `warmup-fresh/t1129/PREREGISTERED.md` before any feature row existed). All 130 parts of PGC Court A 11-29 (main stream 2880x1620, view box crop scaled to 1080 high, pod-equivalent k14 + free pose + hit finder v1); 210 candidate clips ≥ 15 s. Frozen model from `clf/frozen.json` (sha256 e6aeeaea11793b6c, cut 0.79), live Jev question on a redacted sheet per clip. Flagged 13/210. Operator labelled blind: the 13 flagged mixed with 40 random unflagged (seed 20261130), shuffled; 52/53 answered.
+
+| | warm-up pairs | real | glued | other |
+|---|---|---|---|---|
+| Flagged (13) | 4 | 4 | 4 | 1 |
+| Unflagged sample (39 of 197) | 1 | 24 | 8 | 6 |
+
+- Real share of flagged: 4/13 = 31% (bar ≤ 10%).
+- Warm-ups caught: 4 of an estimated 9.1 (4 + 1/39 × 197) = 44% (bar ≥ 60%).
+- Warm-ups labelled: 5 (bar needs ≥ 8).
+
+**Verdict by the bar: INCONCLUSIVE** (5 < 8 warm-ups). Both rates point the wrong way: precision misses by 3x. The two highest scores (12.2, 6.3) are clear warm-ups; below ~3.3 the flags are real or glued rallies. Warm-ups were rare this day (est. ~4% of clips). The 1112x626 resolution follow-up (Note 1) was conditional on a pass and was not run. Do not build. If revisited: a much higher cut (only the top scores), judged on the top-10 reel, and a day with more warm-ups.
