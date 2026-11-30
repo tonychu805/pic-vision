@@ -6552,3 +6552,16 @@ Every v2 real flag is a single frame. Even at an adequate count, v2 would fail i
 **4. Second ball from k14's heat map** (copy of pod_infer writing every blob, heat ≥ 0.2; per clip share of frames with two blobs of peak ≥ P on court, opposite sides of x = 10 ft, ≥ 6 ft apart). LEAD by the pre-registered bar. At P = 0.5 (the production heat threshold): SEPT warm-ups 1.1–8.4%, SEPT real 0–0.7%; NOV warm-ups 2.5% and 0.2%, NOV real 0–1.8% (false pairs on hands and shirts, checked by eye). One threshold (1.75%) flags 11/13 warm-ups and 1/43 real. Dropping spots that don't move across ±10 frames changes almost nothing. The real points from the two warm-up recordings both score 0.
 
 **Read.** The live checks leave about half the warm-ups in. Two cheap signals separate them on this set: k14's second blob and Jev v1's frame count. Both thresholds are read off this set, and the warm-ups come from only 2 sessions. Next step is a fresh labelled set with warm-ups from many sessions (NOV-style footage), with the thresholds frozen first.
+
+## 2026-11-30 — Held-out test of the two warm-up leads: both FAIL
+
+**Setup.** Thresholds frozen before computing (`/mnt/fast_scratch/pic-vision-scratch/warmup-fresh/heldout/PREREGISTERED.md`). Clips: the operator's 11-24 blind labels on production top-10 PGC Court A clips (`dinkcheck`, 2504x1410 box; `dinkcheck2`, 1112x626 box): warm-ups 17, real 28, glued 10, other 24. Neither threshold was picked on them. Bar per lead: warm-ups ≥ 11/17 and real ≤ 1/28.
+
+| Lead | Warm-ups | Real | Glued | Other | Result |
+|---|---|---|---|---|---|
+| A. k14 second ball, share ≥ 1.75% at P = 0.5 | 10/17 | 2/28 | 0/10 | 6/24 | FAIL, narrowly |
+| B. Jev v1, ≥ 6 of 24 stills "two or more" | 0/17 | 0/28 | 0/10 | 16/24 | FAIL |
+
+A: warm-ups 0.62–4.07% (10 of 17 above 1.75%), real 0–1.79% (the two flagged at 1.77% and 1.79%). The signal leans the right way, but the groups overlap. B: November warm-ups show two balls in at most 4 of 24 stills (real at most 3), while today's September warm-ups showed up to 24. The count threshold came from September footage and does not carry to November. Combining A or B adds nothing (10/17, 2/28).
+
+**Read.** Both leads were fitted on 11 September warm-ups from 2 recordings and did not hold on November production clips from many sessions. Per the pre-registration, two-ball detection now goes to the ball-model retrain (every ball labelled). A's direction holds on held-out data, so the second blob is worth keeping as an input to a trained warm-up classifier, not as a rule on its own.
