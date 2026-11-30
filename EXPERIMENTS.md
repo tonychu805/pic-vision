@@ -6565,3 +6565,19 @@ Every v2 real flag is a single frame. Even at an adequate count, v2 would fail i
 A: warm-ups 0.62–4.07% (10 of 17 above 1.75%), real 0–1.79% (the two flagged at 1.77% and 1.79%). The signal leans the right way, but the groups overlap. B: November warm-ups show two balls in at most 4 of 24 stills (real at most 3), while today's September warm-ups showed up to 24. The count threshold came from September footage and does not carry to November. Combining A or B adds nothing (10/17, 2/28).
 
 **Read.** Both leads were fitted on 11 September warm-ups from 2 recordings and did not hold on November production clips from many sessions. Per the pre-registration, two-ball detection now goes to the ball-model retrain (every ball labelled). A's direction holds on held-out data, so the second blob is worth keeping as an input to a trained warm-up classifier, not as a rule on its own.
+
+## 2026-11-30 — Warm-up classifier, leave-one-session-out: strong ranking, misses the pre-registered real-point cap
+
+**Setup** (`/mnt/fast_scratch/pic-vision-scratch/warmup-fresh/clf/PREREGISTERED.md`, written before features). 110 labelled clips (35 warm-ups in 10 sessions, 75 real) from 31 sessions: today's 68, the 11-24 dinkcheck/dinkcheck2 79, the staging free arm 9 (other/glued scored only). One pipeline per clip: pod-resolution video, k14 all blobs, free pose every 6th frame, live Jev question on a redacted sheet. 13 features, logistic regression (standardised, C = 1, balanced). Each session held out in turn; threshold set on the training sessions at ≤ 5% of their real points.
+
+| Scorer | Warm-ups flagged | Real flagged |
+|---|---|---|
+| Classifier | 33/35 (94%) | 7/75 (9%) |
+| Lead A alone (second ball) | 26/35 (74%) | 4/75 (5.3%) |
+| Live Jev real score alone | 4/35 (11%) | 4/75 (5.3%) |
+
+By set (classifier): dinkcheck 11/12 vs 1/15 real; dinkcheck2 5/5 vs 3/13; fresh NOV 1/2 vs 2/23; fresh SEPT 11/11 vs 0/20; staging 5/5 vs 1/4. Other 14/34, glued 3/12 (model on all clips). Weights (standardised): second_ball +1.73, duration +1.41, jev_real −1.38, players +1.15, det_share +0.93, two_ball_rate +0.73.
+
+**Verdict by the bar: NOT PROMISING** (real flagged 9% > 5%; the threshold set on training sessions let more real through on unseen ones). Descriptive, threshold read off the pooled held-out scores (not a test): AUC classifier 0.970, lead A 0.941, Jev 0.641; at 1/75 real lost it would catch 27/35 warm-ups, at 3/75 it catches 30/35.
+
+**Read.** Combining signals ranks warm-ups well above real points on unseen sessions; the weak part is where to put the cut. Live Jev adds little as a warm-up signal (11% at 5% real). Caveats: warm-ups come from 10 sessions; duration partly reflects how the 11-24 clips were sampled (≥ 25 s oversampled). Next: freeze the model and a stricter cut, then test on fresh 11-29 parts.
