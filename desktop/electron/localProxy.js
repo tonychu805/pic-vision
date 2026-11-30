@@ -51,6 +51,11 @@ async function videoInfo(file) {
   return { width: result.streams?.[0]?.width, height: result.streams?.[0]?.height, duration: Number(result.format?.duration) };
 }
 
+// Capped at a camera sub-stream's rate. Uncapped CRF 23 on grainy indoor
+// footage measured 5-7 Mbps, as large as the original, so the copy saved no
+// upload time; capped at 2.5 Mbps the ball model found the same rallies.
+const PROXY_MAXRATE = "2500k";
+
 async function convertSegment(source, target) {
   // A partial file never has the final segment name, so neither auto-split
   // nor the cloud uploader can mistake it for a completed upload copy.
@@ -60,7 +65,8 @@ async function convertSegment(source, target) {
       "-nostdin", "-y", "-v", "error", "-i", source,
       "-map", "0:v:0", "-map", "0:a:0?",
       "-vf", "scale=-2:720:flags=fast_bilinear",
-      "-c:v", "libx264", "-preset", "superfast", "-crf", "23", "-pix_fmt", "yuv420p",
+      "-c:v", "libx264", "-preset", "superfast", "-crf", "23",
+      "-maxrate", PROXY_MAXRATE, "-bufsize", "5000k", "-pix_fmt", "yuv420p",
       "-c:a", "copy", "-f", "matroska", partial,
     ]);
     const [input, output] = await Promise.all([videoInfo(source), videoInfo(partial)]);
