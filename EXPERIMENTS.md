@@ -6701,3 +6701,16 @@ Pre-registration: `warmup-fresh/servecue/PREREGISTERED.md`. Goal: mark serve mom
 Bar: SERVE >= 60% AND MID <= 10%. **NOT PROMISING** (MID 37%).
 
 Post hoc, not a test (baseline zone tightened): zone y -2..3 / 41..46: SERVE 19/71, MID 18/71; zone 0..3 / 41..44: SERVE 8/71, MID 13/71. Most serve-window hits come from people standing well behind the baseline (servers and returners stand deep), but tightening the zone removes serve hits faster than mid-rally ones, so the serve-side lead is mostly "someone deep and still, then swings" — which also happens on deep returns and to bystanders. Raised hand is more common before serves (28% vs 11%) but too rare to use. Pose-only serve detection, as built here, cannot place the glued join. Not pursued further without better player identity (4-player tracking) or ball contact near the server.
+
+## 2026-12-02 — Fresh test of early-session weight x0.7, 12-01 labelled: NOT YET SCORED (5 of 8 warm-ups needed)
+
+Pre-registration: `warmup-fresh/fresh1201/PREREGISTERED.md`. 12-01 PGC: 6 shares with unvetoed rallies (one is a 00:xx 12-02 share, 4 min); delivered = raw-score top 10 in 56/56. 73 clips labelled blind (56 delivered + 17 entrants): real 49, other 17, warm-up 5, glued 2. Lesson shares (>= 6 delivered "other"): 27e1fd5f, 2c661da7.
+
+Sample rule says score only at >= 8 delivered warm-ups; 12-01 holds 5, so 12-02 is added before any verdict. Interim tally, recorded now so it can't be re-read later:
+
+| game shares (4) | real | warm-up | glued |
+|---|---|---|---|
+| delivered | 30 | 5 | 1 |
+| x0.7 top 10 | 34 | 2 | 0 |
+
+All 5 warm-ups sit in one share (1d0701f2: 5 -> 2). Lesson shares: 27e1fd5f real 2 -> 5, 2c661da7 real 3 -> 1 (no bar).
