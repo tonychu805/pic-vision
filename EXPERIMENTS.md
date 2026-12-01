@@ -6633,3 +6633,21 @@ By set (classifier): dinkcheck 11/12 vs 1/15 real; dinkcheck2 5/5 vs 3/13; fresh
 | real, 20-35 s long | 53 | | 5.9 s | 62% | 47% |
 
 **Read:** real points show 0.41 crossings/s, about one every 2.4 s, where real play crosses every ~1-1.5 s, so the track misses about half the crossings (mostly the far ball). At matched length nearly half the real clips already contain a 6 s "dead" stretch, so cutting at a no-crossing gap would split real points about as often as it fixes glued ones. A fault-end cue from the ball track alone is not usable with today's single-ball k14 track. Options: a better ball track (the venue retrain), or pose cues for the dead ball (players walking back, serve set-up; `hit_finder.serve_setups` already does this) plus ball. Not pursued further.
+
+## 2026-12-01 — Warm-up guard v2 (frozen_v2.json, score > 1.0 AND within 25 min of booking start) on all 88 delivered 11-29 top-10 clips: INCONCLUSIVE (only 5 warm-ups)
+
+Pre-registration: `warmup-fresh/v2/PREREGISTERED.md` (frozen_v2.json sha256 f44fac7a… verified at scoring). Operator labelled all 88, blind, shuffled.
+
+**Labels:** real 45, glued 10, warm-up 5, other 28. The 28 "other" are four shares labelled entirely "other" (07ae012a 10, 546eae2b 10, cfd928fa 7, bc4d5eb4 1), likely lessons; not confirmed as lessons. The 6 game shares: 60 clips = real 45 (75%), glued 10 (17%), warm-up 5 (8%).
+
+| bar | result |
+|---|---|
+| 1. cost ≤ 10% of flagged | 0 of 2 flagged are real/glued (0%) ✔ |
+| 2. recall ≥ 40% of warm-ups | 2 of 5 (40%) ✔ (just) |
+| 3. ≥ 8 warm-ups labelled | 5 ✘ → **INCONCLUSIVE** |
+
+Warm-up scores: 1.51, 1.07 (flagged), 0.01, −0.75, −1.43. All 5 warm-ups in 2 shares (a68e9f1b 3, c367b3e9 2).
+
+**Side check (pre-registered, no bar): production serve check** (`badges.measure` rally.serve). 9 clips had no serve: 7 other, 2 real, 0 warm-ups. 0 of 5 warm-ups lacked a serve. Useless as a warm-up signal: the check counts any fast baseline swing.
+
+**Post hoc, not a test:** all 5 warm-ups start < 5 min into the booking (1 real point does too); < 10 min: 5 warm-up, 4 real, 1 glued, 1 other. Matches training (24/25 top-10 warm-ups within 24 min). Next: pool 11-29 with 12-01/12-02 fresh top 10 to reach ≥ 8 warm-ups; a "first ~5 min of booking" rule must be pre-registered and tested on fresh days, not chosen here.
