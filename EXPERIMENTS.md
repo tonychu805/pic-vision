@@ -6616,3 +6616,20 @@ By set (classifier): dinkcheck 11/12 vs 1/15 real; dinkcheck2 5/5 vs 3/13; fresh
 **Verdict by the bar: FAIL** (recall). No real or glued clip was flagged, but the classifier catches only about a quarter of the warm-ups in the top 10. The 1112x626 follow-up was conditional on a pass and was not run.
 
 **Side result: first multi-day measure of what players get (PGC top 10, Jev and the two-ball rule on).** Estimated over the 356 clips (flagged clips counted directly, unflagged ones from the random sample): real 58% (sample 95% range 52–69%), other 25% (19–34%), warm-up 13% (6–17%), glued 3% (1–8%). Leaving out "other" (coaching, ball machine and drills, which the operator says lessons may legitimately contain), 73 of 89 sampled game clips were real (82%). "Other" clusters by day (11-28: 14 of 29 sampled), consistent with lesson bookings. The reels' `rank` field is not the top-10 position (194 of 356 have rank 1), so no top-3 split is given.
+
+## 2026-12-01 — Does a dead ball (no net crossing) mark where glued clips join? NO, the ball track is too sparse
+
+**Question (operator):** a fault (serve or shot into the net / out) should end a rally. Do glued clips show a dead-ball stretch inside them that real clips don't?
+
+**Data:** every labelled glued or real clip that already had a k14 ball track (`warmup-fresh/gluecheck/gaps.py`): clf set (dinkcheck, fresh NOV/SEPT, staging), t1129 review, top10 review. 28 glued, 177 real. Labels from playback. The 11-29 v2 review (still in progress, blind) was NOT used.
+
+**Method:** best ball per frame (conf ≥ 0.5, on court), net crossings as in `clf/features.py`; longest stretch between two crossings inside the clip. Exploratory, no pre-registered bar.
+
+| | n | crossings/s (median) | longest no-crossing gap (median) | gap ≥ 5 s | gap ≥ 6 s |
+|---|---|---|---|---|---|
+| glued | 28 | 0.50 | 6.8 s | 79% | 64% |
+| real | 177 | 0.41 | 4.7 s | 44% | 30% |
+| glued, 20-35 s long | 23 | | 7.8 s | 83% | 74% |
+| real, 20-35 s long | 53 | | 5.9 s | 62% | 47% |
+
+**Read:** real points show 0.41 crossings/s, about one every 2.4 s, where real play crosses every ~1-1.5 s, so the track misses about half the crossings (mostly the far ball). At matched length nearly half the real clips already contain a 6 s "dead" stretch, so cutting at a no-crossing gap would split real points about as often as it fixes glued ones. A fault-end cue from the ball track alone is not usable with today's single-ball k14 track. Options: a better ball track (the venue retrain), or pose cues for the dead ball (players walking back, serve set-up; `hit_finder.serve_setups` already does this) plus ball. Not pursued further.
