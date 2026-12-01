@@ -6651,3 +6651,24 @@ Warm-up scores: 1.51, 1.07 (flagged), 0.01, −0.75, −1.43. All 5 warm-ups in 
 **Side check (pre-registered, no bar): production serve check** (`badges.measure` rally.serve). 9 clips had no serve: 7 other, 2 real, 0 warm-ups. 0 of 5 warm-ups lacked a serve. Useless as a warm-up signal: the check counts any fast baseline swing.
 
 **Post hoc, not a test:** all 5 warm-ups start < 5 min into the booking (1 real point does too); < 10 min: 5 warm-up, 4 real, 1 glued, 1 other. Matches training (24/25 top-10 warm-ups within 24 min). Next: pool 11-29 with 12-01/12-02 fresh top 10 to reach ≥ 8 warm-ups; a "first ~5 min of booking" rule must be pre-registered and tested on fresh days, not chosen here.
+
+## 2026-12-01 — Early-session down-weight / cap, re-ranked on 11-29 with replacements labelled: every variant helps; weight x0.7 chosen
+
+Pre-registration: `warmup-fresh/sim/PREREGISTERED.md`. Production top 10 = 10 highest-score unvetoed rally clips per share (441/444 delivered match 11-25..11-30). The score rewards long continuous exchanges, which is why warm-ups and coaching drills rank high. `sim/sim.py` re-ranks 11-29 (all 88 delivered labelled) under 7 variants; the 28 clips entering under any variant were labelled blind by the operator: real 22, other 6, 0 warm-ups. Operator: "other" on 11-29 is basically coaching (the 4 all-other shares 07ae012a, 546eae2b, bc4d5eb4, cfd928fa = lessons).
+
+| variant (EARLY = first 25 min of the recording session) | real | warm-up | glued | other |
+|---|---|---|---|---|
+| delivered | 45 | 5 | 10 | 28 |
+| score x0.5 at 0 min -> x1 at 25 min | 52 | 0 | 8 | 28 |
+| **score x0.7 -> x1 at 25 min (chosen)** | **52** | **0** | **8** | 28 |
+| score x0.85 | 51 | 1 | 8 | 28 |
+| cap 0 clips from first 25 min | 52 | 0 | 8 | 28 |
+| cap 1 | 51 | 1 | 8 | 28 |
+| cap 2 | 50 | 2 | 8 | 28 |
+| cap 3 | 47 | 4 | 9 | 28 |
+
+Rule: most warm-ups removed with real drop ≤ 2 and warm-up+glued not rising; ties -> gentler. x0.5, x0.7 and cap 0 tie (5/5 removed, real +7); x0.7 is the gentlest. Lesson shares unchanged (other stays 28).
+
+**Back-to-back sessions (checked for the operator's "recording is per session" point):** prod has no booking link (recording_sessions.booking_id null for all 61 shares 11-25..11-30). Shares starting within 10 min of the previous one on the same camera: 31 of 48 labelled shares, holding 24 of 30 labelled warm-ups (7 shares) vs 6 warm-ups in 17 shares after a break. So each hourly session usually brings a new group with its own warm-up: weighting the start of every session, not only the first of a "booking", is right on this data.
+
+Caveat: one day, 5 warm-ups in 2 shares. This picks a variant; it does not prove it. Next: pre-registered fresh test of x0.7 on 12-01/12-02 top 10 (delivered + entrants labelled).
