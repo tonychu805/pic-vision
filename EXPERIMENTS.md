@@ -6596,3 +6596,23 @@ By set (classifier): dinkcheck 11/12 vs 1/15 real; dinkcheck2 5/5 vs 3/13; fresh
 - Warm-ups labelled: 5 (bar needs ≥ 8).
 
 **Verdict by the bar: INCONCLUSIVE** (5 < 8 warm-ups). Both rates point the wrong way: precision misses by 3x. The two highest scores (12.2, 6.3) are clear warm-ups; below ~3.3 the flags are real or glued rallies. Warm-ups were rare this day (est. ~4% of clips). The 1112x626 resolution follow-up (Note 1) was conditional on a pass and was not run. Do not build. If revisited: a much higher cut (only the top scores), judged on the top-10 reel, and a day with more warm-ups.
+
+## 2026-12-01 — Frozen warm-up classifier at a strict cut (4.0) on 5 days of delivered PGC top-10 clips: FAIL on recall, no real point flagged
+
+**Setup.** Pre-registered in `/mnt/fast_scratch/pic-vision-scratch/warmup-fresh/top10/PREREGISTERED.md`, written before any clip was scored. Model `clf/frozen.json` unchanged (sha256 e6aeeaea11793b6c); only the cut moved, to score > 4.0. Test set: all 356 delivered top-10 rally clips from 41 PGC share pages created 11-25, 11-26, 11-27, 11-28 and 11-30 (Taipei). The delivered file was scaled to 1080 high, CFR 30. Features: k14 multi-blob at heat 0.2, free pose every 6th frame, production `jev_real` / `jev_kind`. Labels: operator, blind and shuffled, 5 buttons. Every flagged clip was labelled, plus 120 unflagged clips drawn with `random.Random(20261201)`. Scripts `top10/features_top10.py`, `top10/select.py`; labels `top10/review/answers.jsonl` (135 of 135).
+
+**Result.**
+
+| | Clips | Warm-up | Real | Glued | Other |
+|---|---|---|---|---|---|
+| Flagged | 15 | 13 | 0 | 0 | 2 |
+| Unflagged, random sample | 120 | 12 | 73 | 4 | 31 |
+
+- Bar 1, cost (real + glued among flagged): **0 of 15 = 0%** (bar ≤ 10%). PASS.
+- Bar 2, recall: 13 of an estimated 47.1 warm-ups (13 + 12/120 × 341) = **28%** (bar ≥ 40%). **FAIL.** The 95% range on the unflagged warm-up share (5.8–16.7%) puts recall at about 19–40%.
+- Bar 3, warm-ups labelled: 25 (bar ≥ 8). Met.
+- The flagged warm-ups score 4.3–16.8. Both "other" flags score 5.7 and 6.8. The two top scores (16.84 on two different shares, 11-28) look like the same footage delivered on two share pages, so there are 12 or 13 distinct warm-ups.
+
+**Verdict by the bar: FAIL** (recall). No real or glued clip was flagged, but the classifier catches only about a quarter of the warm-ups in the top 10. The 1112x626 follow-up was conditional on a pass and was not run.
+
+**Side result: first multi-day measure of what players get (PGC top 10, Jev and the two-ball rule on).** Estimated over the 356 clips (flagged clips counted directly, unflagged ones from the random sample): real 58% (sample 95% range 52–69%), other 25% (19–34%), warm-up 13% (6–17%), glued 3% (1–8%). Leaving out "other" (coaching, ball machine and drills, which the operator says lessons may legitimately contain), 73 of 89 sampled game clips were real (82%). "Other" clusters by day (11-28: 14 of 29 sampled), consistent with lesson bookings. The reels' `rank` field is not the top-10 position (194 of 356 have rank 1), so no top-3 split is given.
