@@ -158,12 +158,39 @@ test("a sweep removes a dual-stream recording's sub-stream sibling together with
 });
 
 // Paired: a dual-stream recording still waiting on its reel (or too young
-// to be due) keeps BOTH folders -- the sub sibling is never independently
-// evaluated on its own schedule, since RECORDING_DIR_RE never matches it.
+// to be due) keeps BOTH folders -- while main exists, the sub sibling is
+// never evaluated on its own schedule.
 test("a dual-stream recording waiting for its reel keeps both folders", () => {
   const { dir, subDir } = dualStreamRecording("cam-dual-young", 5);
   retentionSweep({ now: NOW, timezone: TIMEZONE });
   assert.equal(existsSync(dir), true);
+  assert.equal(existsSync(subDir), true);
+});
+
+// PGC 2026-12-01: main folders moved off the venue computer by hand left
+// their sub folders behind, and nothing ever looked at them again.
+test("a sub folder whose main was removed by hand is cleaned up once its reel is done", () => {
+  const { dir, subDir } = dualStreamRecording("cam-orphan-done", 12, { doneDaysAgo: 8 });
+  rmSync(dir, { recursive: true });
+  retentionSweep({ now: NOW, timezone: TIMEZONE });
+  assert.equal(existsSync(subDir), false);
+});
+
+test("an orphaned sub folder follows the same rules: held for its reel, never past 30 days", () => {
+  const waiting = dualStreamRecording("cam-orphan-rules", 5);
+  const tooOld = dualStreamRecording("cam-orphan-rules", 31);
+  const sameDay = dualStreamRecording("cam-orphan-rules", 0, { doneDaysAgo: 0 });
+  for (const r of [waiting, tooOld, sameDay]) rmSync(r.dir, { recursive: true });
+  retentionSweep({ now: NOW, timezone: TIMEZONE });
+  assert.equal(existsSync(waiting.subDir), true, "no reel yet: kept for a retry");
+  assert.equal(existsSync(sameDay.subDir), true, "reel ready: kept until the venue's day ends");
+  assert.equal(existsSync(tooOld.subDir), false, "30-day limit");
+});
+
+test("a sub folder whose main still exists is never judged on its own", () => {
+  const { dir, subDir } = dualStreamRecording("cam-not-orphan", 31);
+  const results = retentionSweep({ now: NOW, timezone: TIMEZONE, apply: false });
+  assert.deepEqual(results.filter((r) => r.cameraId === "cam-not-orphan").map((r) => r.dir), [dir]);
   assert.equal(existsSync(subDir), true);
 });
 

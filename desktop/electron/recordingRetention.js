@@ -20,7 +20,8 @@
 // A recording sent in parts counts as done when every piece has a reel.
 //
 // Only timestamp-named folders under RECORDINGS_ROOT/<camera>/ are ever
-// touched. A sample clip is the operator's own file somewhere else, and is
+// touched, and a "<timestamp>-sub" folder on its own only once its main
+// folder is gone. A sample clip is the operator's own file somewhere else, and is
 // never considered.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
@@ -42,6 +43,21 @@ const DAY_MS = 86_400_000;
 export function recordingStartedAt(dirName) {
   const m = RECORDING_DIR_RE.exec(dirName);
   return m ? Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}.${m[5]}Z`) : null;
+}
+
+const SUB_SUFFIX = "-sub";
+
+/**
+ * When the recording behind a sub-stream folder started, if its main folder
+ * is gone, or null. A sub folder normally leaves together with main; one
+ * whose main was moved off the computer by hand (PGC, 2026-11-21..26) was
+ * never looked at again and would have outlived the 30-day promise.
+ */
+function orphanSubStartedAt(cameraDir, dirName) {
+  if (!dirName.endsWith(SUB_SUFFIX)) return null;
+  const mainName = dirName.slice(0, -SUB_SUFFIX.length);
+  const startedAt = recordingStartedAt(mainName);
+  return startedAt !== null && !existsSync(path.join(cameraDir, mainName)) ? startedAt : null;
 }
 
 // Local calendar dates must come from the venue, never the Mac's configured
@@ -201,20 +217,19 @@ export function retentionSweep({ now = Date.now(), timezone = null, apply = true
     const cameraDir = path.join(RECORDINGS_ROOT, cameraId);
     if (!statSync(cameraDir).isDirectory()) continue;
     for (const name of readdirSync(cameraDir)) {
-      const startedAt = recordingStartedAt(name);
+      const startedAt = recordingStartedAt(name) ?? orphanSubStartedAt(cameraDir, name);
       if (startedAt === null) continue;
       const dir = path.join(cameraDir, name);
-      if (!statSync(dir).isDirectory() || !path.resolve(dir).startsWith(root + path.sep)) continue;
+      // Gone already: a sub folder this sweep just removed together with its main.
+      if (!existsSync(dir) || !statSync(dir).isDirectory() || !path.resolve(dir).startsWith(root + path.sep)) continue;
 
       const endedAt = recordingEndedAt(dir, startedAt);
       const decision = retentionDecision({ endedAt, doneAt: reelDoneAt(dir), busy: isBusy(dir, activeDirs), timezone }, now);
       const label = labels.get(cameraId) ?? "a camera that has been removed";
       if (apply && decision.action === "delete") {
         rmSync(dir, { recursive: true, force: true });
-        // A dual-stream camera's sub-stream sibling (Stage 2) is never its
-        // own entry in this loop (RECORDING_DIR_RE doesn't match "-sub"),
-        // so without this it would survive main's deletion forever --
-        // exactly the disk leak this fix closes. Deleted as a unit with
+        // A dual-stream camera's sub-stream sibling (Stage 2) is not its own
+        // entry in this loop while main exists, so it leaves as a unit with
         // main, not on its own schedule.
         const subDir = `${dir}-sub`;
         if (existsSync(subDir)) rmSync(subDir, { recursive: true, force: true });
