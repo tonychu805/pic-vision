@@ -689,7 +689,8 @@ def hit_finder_segments(s3_in, video, csv_path, calib, crossings, fallback, far_
     """(rallies, info, poses): the hit finder's rallies, or `fallback` (the crossing
     rallies) when it fails or finds none. info goes into the job's stats so
     staging can compare the two finders part by part. poses are its whole-frame
-    poses ({str(frame): [person]}, every 2nd frame), {} on the fallback. far_poses, a dict,
+    poses ({str(frame): [person]}, every 2nd frame), also when it found no rallies (the
+    archive copy still needs them), {} when it failed. far_poses, a dict,
     receives the far close-up's poses (frame pixels) for the redacted archive."""
     info = {"crossing_rallies": len(fallback)}
     try:
@@ -718,6 +719,8 @@ def hit_finder_segments(s3_in, video, csv_path, calib, crossings, fallback, far_
             info["used"] = "hit_finder"
             return segs, info, poses
         _log("hit finder found no rallies; using the net-crossing rallies")
+        info["used"] = "crossings"
+        return fallback, info, poses
     except Cancelled:
         raise
     except Exception as e:  # noqa: BLE001 -- the crossing rallies are a full answer on their own
@@ -1023,11 +1026,13 @@ def run():
         return
     # Clips and badges must share one rally list: a badge finds its clip by
     # the rally's own start/end (top_rallies_reel.py).
-    hit_finder_info, hit_poses, far_poses = None, {}, {}
+    hit_finder_info, hit_poses, archive_poses, far_poses = None, {}, {}, {}
     if HIT_FINDER:
-        segments, hit_finder_info, hit_poses = hit_finder_segments(s3_in, proxy_video, csv_path, calib,
-                                                                   detected["times_crossed"], segments,
-                                                                   far_poses=far_poses)
+        segments, hit_finder_info, archive_poses = hit_finder_segments(s3_in, proxy_video, csv_path, calib,
+                                                                       detected["times_crossed"], segments,
+                                                                       far_poses=far_poses)
+        # Badges and Jev keep their crossing-rally behaviour: only the archive takes a fallback part's poses.
+        hit_poses = archive_poses if hit_finder_info["used"] == "hit_finder" else {}
     # Jev needs only the rally times, so it asks while the GPU does badges and the clips are cut.
     jev_wait = None
     if JEV:
@@ -1114,7 +1119,7 @@ def run():
         **({"badge_measures": badge_measures} if badge_measures else {}),
     })
     _log(f"done: {reels}")
-    stash_for_archive(proxy_video, calib, {f: people + far_poses.get(f, []) for f, people in hit_poses.items()})
+    stash_for_archive(proxy_video, calib, {f: people + far_poses.get(f, []) for f, people in archive_poses.items()})
 
 
 # Stashes upload here, not in WORKDIR: the next part empties WORKDIR while the last one may still be uploading.

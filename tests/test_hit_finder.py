@@ -154,8 +154,26 @@ def test_the_hit_finders_whole_frame_poses_come_back_for_badges(pod, monkeypatch
         return [{"start": 2.0, "end": 8.0}], {"candidates": 4, "accepted": 4, "frames": 900, "posed": 450}
     monkeypatch.setattr(HF, "find_rallies", find)
     assert pod.hit_finder_segments(None, "v.mp4", "p.csv", {}, [3.0], CROSSING_RALLIES)[2] == {"0": ["p"], "2": ["q"]}
-    monkeypatch.setattr(HF, "find_rallies", lambda *a, **k: ([], {"candidates": 0, "accepted": 0, "frames": 900, "posed": 450}))
-    assert pod.hit_finder_segments(None, "v.mp4", "p.csv", {}, [3.0], CROSSING_RALLIES)[2] == {}   # fell back
+
+
+def test_a_part_with_no_hit_finder_rallies_keeps_its_poses_for_the_archive(pod, monkeypatch):
+    # 80 of 671 PGC parts (11-25..11-30) got no archive copy: the fallback dropped 4,500 posed frames.
+    def find(*a, keep_full=None, **k):
+        keep_full.update({"0": ["p"], "2": ["q"]})
+        return [], {"candidates": 3, "accepted": 0, "frames": 900, "posed": 450}
+    monkeypatch.setattr(HF, "find_rallies", find)
+    segs, info, poses = pod.hit_finder_segments(None, "v.mp4", "p.csv", {}, [3.0], CROSSING_RALLIES)
+    assert segs == CROSSING_RALLIES and info["used"] == "crossings"
+    assert poses == {"0": ["p"], "2": ["q"]}
+
+
+def test_a_hit_finder_that_fails_part_way_hands_the_archive_no_poses(pod, monkeypatch):
+    # A half-posed part would leave the unposed frames' people unblurred in the copy.
+    def find(*a, keep_full=None, **k):
+        keep_full.update({"0": ["p"]})
+        raise RuntimeError("CUDA out of memory")
+    monkeypatch.setattr(HF, "find_rallies", find)
+    assert pod.hit_finder_segments(None, "v.mp4", "p.csv", {}, [3.0], CROSSING_RALLIES)[2] == {}
 
 
 def test_badges_pose_only_the_rally_frames_the_hit_finder_did_not(pod, monkeypatch, tmp_path):
