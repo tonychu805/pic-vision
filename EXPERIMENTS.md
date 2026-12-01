@@ -6672,3 +6672,19 @@ Rule: most warm-ups removed with real drop ≤ 2 and warm-up+glued not rising; t
 **Back-to-back sessions (checked for the operator's "recording is per session" point):** prod has no booking link (recording_sessions.booking_id null for all 61 shares 11-25..11-30). Shares starting within 10 min of the previous one on the same camera: 31 of 48 labelled shares, holding 24 of 30 labelled warm-ups (7 shares) vs 6 warm-ups in 17 shares after a break. So each hourly session usually brings a new group with its own warm-up: weighting the start of every session, not only the first of a "booking", is right on this data.
 
 Caveat: one day, 5 warm-ups in 2 shares. This picks a variant; it does not prove it. Next: pre-registered fresh test of x0.7 on 12-01/12-02 top 10 (delivered + entrants labelled).
+
+## 2026-12-01 — Glued clips: a missed serve set-up inside the clip? NOT PROMISING
+
+Pre-registration: `warmup-fresh/gluecheck/PREREGISTERED.md`. Question: do glued clips (two rallies in one clip) contain a serve set-up that production's `serve_setups` cut missed, which a looser rule would catch? 260 labelled clips (38 glued, 222 real) from clf, t1129, top10 and v2 sets. Free pose (yolox_m + rtmpose_s) every 3rd frame, feet mapped to court; k14 ball crossings. "Reset" = an interior stretch (3 s after start to 2 s before end) where someone is at y ≤ near AND someone at y ≥ far, held ≥ hold s, with no net crossing.
+
+| variant | glued with a reset | real with a reset |
+|---|---|---|
+| **PRIMARY (3 ft, 41 ft, 1.0 s)** | **5/38 (13%)** | **59/222 (27%)** |
+| production rule (1 ft, 43 ft, 2.0 s), descriptive | 1/38 (3%) | 24/222 (11%) |
+| 5 ft variant, descriptive | 4/38 (11%) | 63/222 (28%) |
+
+Bar: glued ≥ 50% AND real ≤ 10%. **NOT PROMISING**: real clips show a "reset" twice as often as glued ones.
+
+Why (descriptive): someone stands near a baseline most of the time anyway. Median per clip, share of pose samples with someone at y ≤ 3 / y ≥ 41 / both: real 64% / 92% / 55%, glued 71% / 91% / 65%. Free pose sees a median 6.5-6.9 people per frame inside the court gate (-3..47 ft), so far-side people beyond the baseline (next court, waiting players) fill the far zone. Production's 1 ft / 2 s rule is not missing glued joins because it is too strict; the position test does not separate a serve set-up from rally play or bystanders. Also dead-ball gaps from the ball track did not separate (entry above), so neither positions nor ball gaps alone find the join.
+
+Caveats: free pose, not production's YOLOv8n-pose + far tile; "glued" labels don't mark where the join is. Next candidates, untested: restrict to the 4 nearest-to-court players (track-based), or a server-stillness + ball-toss cue; or accept glued clips and trim the clip end instead.
