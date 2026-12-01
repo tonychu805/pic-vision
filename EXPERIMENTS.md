@@ -6688,3 +6688,16 @@ Bar: glued ≥ 50% AND real ≤ 10%. **NOT PROMISING**: real clips show a "reset
 Why (descriptive): someone stands near a baseline most of the time anyway. Median per clip, share of pose samples with someone at y ≤ 3 / y ≥ 41 / both: real 64% / 92% / 55%, glued 71% / 91% / 65%. Free pose sees a median 6.5-6.9 people per frame inside the court gate (-3..47 ft), so far-side people beyond the baseline (next court, waiting players) fill the far zone. Production's 1 ft / 2 s rule is not missing glued joins because it is too strict; the position test does not separate a serve set-up from rally play or bystanders. Also dead-ball gaps from the ball track did not separate (entry above), so neither positions nor ball gaps alone find the join.
 
 Caveats: free pose, not production's YOLOv8n-pose + far tile; "glued" labels don't mark where the join is. Next candidates, untested: restrict to the 4 nearest-to-court players (track-based), or a server-stillness + ball-toss cue; or accept glued clips and trim the clip end instead.
+
+## 2026-12-01 — Serve cue from arms + feet (still at baseline, then swing): NOT PROMISING
+
+Pre-registration: `warmup-fresh/servecue/PREREGISTERED.md`. Goal: mark serve moments by pose, to find the missed second serve in glued clips. 71 operator-labelled real clips with raw footage (fresh NOV 43, t1129 28). Free pose (yolox_m + rtmpose_s, far tile) every 2nd frame from clip start - 3 s. SERVE window = clip start - 3 s .. + 1.5 s; MID window = 4.5 s centred in the clip (all 71 clips >= 10.5 s). Signature = a tracked person at a baseline (y <= 3 or >= 41), feet within 1 ft and wrists < 0.25 torso per sample for >= 0.6 s, then a wrist move >= 1 torso within 6 frames, within 1.5 s.
+
+| window | signature | still only | raised hand (descriptive) | signature near / far side |
+|---|---|---|---|---|
+| SERVE (n=71) | **48 (68%)** | 67 (94%) | 20 (28%) | 38 / 20 |
+| MID (n=71) | **26 (37%)** | 41 (58%) | 8 (11%) | 21 / 7 |
+
+Bar: SERVE >= 60% AND MID <= 10%. **NOT PROMISING** (MID 37%).
+
+Post hoc, not a test (baseline zone tightened): zone y -2..3 / 41..46: SERVE 19/71, MID 18/71; zone 0..3 / 41..44: SERVE 8/71, MID 13/71. Most serve-window hits come from people standing well behind the baseline (servers and returners stand deep), but tightening the zone removes serve hits faster than mid-rally ones, so the serve-side lead is mostly "someone deep and still, then swings" — which also happens on deep returns and to bystanders. Raised hand is more common before serves (28% vs 11%) but too rare to use. Pose-only serve detection, as built here, cannot place the glued join. Not pursued further without better player identity (4-player tracking) or ball contact near the server.
