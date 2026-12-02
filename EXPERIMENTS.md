@@ -7108,3 +7108,20 @@ Follow-up to the same day's blur test (`warmup-fresh/blurtest/`; same 2 raw PGC 
 | faces YuNet still finds, every 30th frame (0.6 / 0.35) | 290 / 688 | | 31 / 142 | 26 / 140 |
 
 Still FAILS the pre-registered bar (ball within 3%, far people within 10%, 90% rallies): a blurred face still costs far-player pose, and compression alone already drops the hit finder from 15 to 5 rallies. Privacy is no worse: fewer faces detectable than v3; the remaining detections looked at are face-shaped blurs (e.g. a near player's blurred head). Not checked here: a person standing beside the neighbouring court on the far right is unblurred in both v3 and v4 (keep-polygon edge, unchanged).
+
+### Follow-up: compression vs blur, split (same 2 parts, both runs of raw identical: the hit finder is deterministic)
+
+Resolution is not a factor: the parts are 1112x626 and the archive keeps that size (out_height 720 caps, doesn't upscale). The archive's libx264 crf 26 gives ~0.46 Mbit/s (~17 MB per 5-min part), ~7x below the camera's 3.4 Mbit/s.
+
+| variant | MB per part | rallies (of 15) | accepted swings (of 259) | ball frames (of 7,183) |
+|---|---|---|---|---|
+| crf 18, no blur | ~65 | 13 | 255 | 7,194 |
+| crf 26, no blur | ~17 | 5 | 193 | 6,961 |
+| v4 blur, crf 18 | ~63 | 5 | 189 | 6,695 |
+| v4 blur, crf 22 | ~35 | 3 | 164 | 6,644 |
+| v4 blur, crf 26 | ~17 | 4 | 160 | 6,328 |
+| crf 18 + head squares only | | 10 | 206 | 7,321 |
+| crf 18 + YuNet face boxes only | | 12 | 243 | 7,138 |
+| crf 18 + off-court blur only | | 15 | 248 | 6,550 |
+
+Read: at crf 18 compression costs nothing measurable. The blur's cost then splits: head squares cost swings (pose on blurred heads), off-court blur costs ~9% of ball detections (balls outside the keep polygon), and together they compound in the hit finder's chains (4+ hits needed per rally). Rally counts move by about +-2 between near-identical variants (off-court-only 15 vs no-blur 13): treat single-digit differences as noise; accepted swings are the steadier measure.
