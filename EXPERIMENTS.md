@@ -6714,3 +6714,19 @@ Sample rule says score only at >= 8 delivered warm-ups; 12-01 holds 5, so 12-02 
 | x0.7 top 10 | 34 | 2 | 0 |
 
 All 5 warm-ups sit in one share (1d0701f2: 5 -> 2). Lesson shares: 27e1fd5f real 2 -> 5, 2c661da7 real 3 -> 1 (no bar).
+
+## 2026-12-02 — Does the archive blur change ball tracking and pose? FAIL (blurred copies unusable as detector test input)
+
+Pre-registration: `warmup-fresh/blurtest/PREREGISTERED.md`. 2 raw PGC 12-02 parts (84d5275d, 144b46dd; 1112x626, 30 fps, 3.4 Mbit/s), copied from this workstation's own production jobs. Blurred = origin/main `redact_video` with the poses production stashes (hit-finder whole frame + far close-up), libx264 crf 26 (the CPU path; 0.5 Mbit/s). Control = same raw re-encoded at crf 26, no blur. All three through the origin/main production path (k14 at 0.5, adaptive threshold, detect_candidates, hit finder with YOLOv8n-pose).
+
+| | raw | compression only | blurred (archive) |
+|---|---|---|---|
+| ball frames detected | 7,183 | 6,961 (-3%) | 4,871 (-32%) |
+| hit-finder rallies | 15 | 5 | **0** |
+| far-side people per frame (whole-frame pose) | 0.125 | | 0.038 (-70%) |
+| far close-up people per frame | 1.96 | | 1.10 (-44%) |
+| shared ball detections within 5 px | | | 93% |
+
+Bar (ball within 3%, far people within 10%, >= 90% rallies kept): **FAIL** on every line. Seen on frames: the head blur box covers a raised paddle on near players, and far players are blurred as whole bodies, so swings vanish. Compression alone costs little ball (-3%) but already drops the hit finder from 15 to 5 rallies: it is fragile to bitrate as well.
+
+Consequences: (1) the NAS blurred archive cannot stand in for raw footage in detector A/B tests; (2) it is weak training data for the ball model exactly where the ball is hardest (near paddles and far players); (3) the hit finder's sensitivity to compression is worth knowing for any lower-bitrate input. Two parts only: the direction is not in doubt, the exact sizes are.
