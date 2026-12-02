@@ -7093,3 +7093,18 @@ Duration, kitchen3 and the Jev features agree to within 0.04 (correlation ≥ 0.
 **Seen in passing.** Staging Jev answered close to 0.5 on every clip (0.29–0.64), unlike production's spread. That doesn't affect this check (both sides use the same verdict), but staging Jev scores should not be read as production's.
 
 **Caveats.** 19 clips from 3 sessions on one court. Agreement only: says nothing about whether P(point) is right, which is the blind test's job.
+
+## 2026-12-02 — Archive blur v4 (head-sized boxes): ball loss 32% -> 12%, rallies 0 -> 4, no privacy loss
+
+Follow-up to the same day's blur test (`warmup-fresh/blurtest/`; same 2 raw PGC parts, same production path). The v3 head box measured 5.6x a head's size (median) and covered 38% of each body box and 29% of wrists: its size followed body WIDTH (`max(0.16 h, 0.5 w)`), then the archive widened it 50% per side and raised it 80%, so a raised paddle or a whole far player went under it. v4 (branch fix/archive-smaller-blur): a square centred on the face keypoints (else the top 10% of the body), half-side 0.12 x body height (min 6 px), top raised to at least 4% above the body box for hair; YuNet face boxes unchanged; off-court blur unchanged.
+
+| | raw | compression only (crf 26) | v3 blur | v4 blur |
+|---|---|---|---|---|
+| ball frames detected | 7,183 | 6,961 (-3%) | 4,871 (-32%) | 6,328 (-12%) |
+| shared detections within 5 px | | 98% | 93% | 95% |
+| hit-finder rallies (matched to raw) | 15 | 5 (4) | 0 | 4 (2) |
+| far-side people per frame, whole frame | 0.125 | 0.119 | 0.038 | 0.052 |
+| far close-up people per frame | 1.96 | 1.93 | 1.10 | 1.46 |
+| faces YuNet still finds, every 30th frame (0.6 / 0.35) | 290 / 688 | | 31 / 142 | 26 / 140 |
+
+Still FAILS the pre-registered bar (ball within 3%, far people within 10%, 90% rallies): a blurred face still costs far-player pose, and compression alone already drops the hit finder from 15 to 5 rallies. Privacy is no worse: fewer faces detectable than v3; the remaining detections looked at are face-shaped blurs (e.g. a near player's blurred head). Not checked here: a person standing beside the neighbouring court on the far right is unblurred in both v3 and v4 (keep-polygon edge, unchanged).

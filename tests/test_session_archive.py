@@ -68,7 +68,33 @@ def test_a_frame_between_posed_frames_takes_both_neighbours_people():
 
 def test_head_boxes_reach_above_the_head_for_hair():
     (x0, y0, x1, y1), = sa.archive_boxes([person(320, 100)], [], scale=1.0, w=W, h=H)
-    assert y0 < 100 - 10 and x0 < 310 and x1 > 330
+    assert y0 < 100 and x0 < 314 and x1 > 326 and y1 > 112
+
+
+def swinging(x, y):
+    """A 60 px tall player with a paddle arm out to the right: the pose box is far wider than the body."""
+    kp = [[x, y + 6, 0.9]] * 5 + [[x, y + 20, 0.9]] * 12
+    kp[10] = [x + 45, y + 8, 0.9]                       # right wrist, paddle up at head height
+    return {"box": [x - 10, y, x + 50, y + 60], "kp": kp}
+
+
+def inside(pt, box):
+    return box[0] <= pt[0] <= box[2] and box[1] <= pt[1] <= box[3]
+
+
+def test_head_box_is_head_sized_not_arm_span_sized():
+    (box,) = sa.archive_boxes([swinging(320, 100)], [], scale=1.0, w=W, h=H)
+    assert inside((320, 106), box) and inside((320, 100), box), "face and top of the head stay covered"
+    assert not inside((365, 108), box), "a paddle held out at head height stays visible"
+    assert box[2] - box[0] <= 0.35 * 60, "box side stays within ~2.5 head widths for a 60 px player"
+
+
+def test_head_box_without_visible_face_points_sits_at_the_top_of_the_body():
+    p = person(320, 100)
+    p["kp"] = [[0, 0, 0.0]] * 5 + p["kp"][5:]          # head turned away: no face keypoints
+    (box,) = sa.archive_boxes([p], [], scale=1.0, w=W, h=H)
+    assert inside((320, 101), box) and inside((320, 108), box)
+    assert box[3] < 100 + 30, "does not reach down to the waist"
 
 
 def test_the_redacted_video_blurs_heads_and_everyone_off_court_keeps_the_court_and_every_frame(tmp_path):
@@ -85,7 +111,7 @@ def test_the_redacted_video_blurs_heads_and_everyone_off_court_keeps_the_court_a
     orig = checker(n)
     assert len(out) == n
     for i in (0, 7, 19):  # posed, between posed frames, last
-        head = (slice(100, 135), slice(305, 335))
+        head = (slice(116, 133), slice(314, 327))   # the face of the 60 px player standing at y 120
         court = (slice(250, 300), slice(240, 280))
         outside = (slice(150, 250), slice(20, 120))
         assert detail(out[i][head]) < 0.2 * detail(orig[i][head]), f"head blurred in frame {i}"
