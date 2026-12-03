@@ -6732,3 +6732,18 @@ Pre-registration: `warmup-fresh/blurtest/PREREGISTERED.md`. 2 raw PGC 12-02 part
 Bar (ball within 3%, far people within 10%, >= 90% rallies kept): **FAIL** on every line. Seen on frames: the head blur box covers a raised paddle on near players, and far players are blurred as whole bodies, so swings vanish. Compression alone costs little ball (-3%) but already drops the hit finder from 15 to 5 rallies: it is fragile to bitrate as well.
 
 Consequences: (1) the NAS blurred archive cannot stand in for raw footage in detector A/B tests; (2) it is weak training data for the ball model exactly where the ball is hardest (near paddles and far players); (3) the hit finder's sensitivity to compression is worth knowing for any lower-bitrate input. Two parts only: the direction is not in doubt, the exact sizes are.
+
+## 2026-12-03 — Free pose vs YOLO on fresh raw PGC 12-02: FAIL on the swing bar (free finds MORE, not fewer)
+
+Pre-registration: `warmup-fresh/freevsyolo/PREREGISTERED.md`. 3 raw PGC 12-02 parts (84d5275d, 144b46dd, 17982e8e; captured from this workstation's production jobs). One k14 ball track per part shared by both arms; feat/free-pose-model 16aa161 for both, only pose model + hit-finder file differ (as `pod_driver.POSE`). GPU idle, arm order alternated.
+
+| | YOLO + v0 (production) | free + v1 | bar | |
+|---|---|---|---|---|
+| hit-finder rallies | 27 | 41 (152%) | free >= 85% of YOLO | pass |
+| YOLO rallies matched by free (IoU >= 0.5) | | 22 / 27 (81%) | >= 80% | pass |
+| swing candidates | 783 | 912 (+16.5%) | within +/-15% | **FAIL** |
+| find_rallies time (3 parts) | 138 s | 95 s (0.69x) | <= 1.2x | pass |
+
+Accepted swings: 474 vs 629 (+33%). Free adds 19 rallies YOLO doesn't have and misses 5 of YOLO's. The YOLO arm reproduces the blur test's raw run on the two shared parts (6 + 9 = 15 rallies).
+
+**Verdict by the pre-registered bar: FAIL** (swing count +16.5% vs +/-15%). The miss is in the "finds more" direction, so not the quality drop the bar was mainly built to catch, but the bar is two-sided on purpose: a different swing count means different rallies reach the top 10, and nobody knows yet whether the 19 extra rallies are real points or warm-ups/noise. No labels in this test. Next (not yet run): label the 24 disagreements (19 free-only, 5 YOLO-only) blind from the raw parts before staging.
