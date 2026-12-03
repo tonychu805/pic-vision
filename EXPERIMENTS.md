@@ -6747,3 +6747,16 @@ Pre-registration: `warmup-fresh/freevsyolo/PREREGISTERED.md`. 3 raw PGC 12-02 pa
 Accepted swings: 474 vs 629 (+33%). Free adds 19 rallies YOLO doesn't have and misses 5 of YOLO's. The YOLO arm reproduces the blur test's raw run on the two shared parts (6 + 9 = 15 rallies).
 
 **Verdict by the pre-registered bar: FAIL** (swing count +16.5% vs +/-15%). The miss is in the "finds more" direction, so not the quality drop the bar was mainly built to catch, but the bar is two-sided on purpose: a different swing count means different rallies reach the top 10, and nobody knows yet whether the 19 extra rallies are real points or warm-ups/noise. No labels in this test. Next (not yet run): label the 24 disagreements (19 free-only, 5 YOLO-only) blind from the raw parts before staging.
+
+## 2026-12-03 — Glued clips: 4-player tracking (Kalman + Hungarian) finds the reset? NOT PROMISING (glued 18%, real 15%)
+
+Pre-registration: `warmup-fresh/track4/PREREGISTERED.md`; code `warmup-fresh/track4/track4.py` (4 unit tests pass: identity through a crossing, a 0.7 s gap bridged, a courtside bystander excluded, still serve set-up vs moving rally). Data: the 12-01 glued-check foot positions (38 glued + 222 real labelled PGC clips, free pose, 10 samples/s, court ft) and the same k14 crossings. Tracker: constant-velocity Kalman per person, Hungarian assignment, gate 4 ft, 1 s coast; the 4 players = per side the 2 tracks longest inside the court. Rule: >= 1 s interior stretch, >= 3 of the 4 seen, all still (< 2 ft/s), one at a baseline and one deep on the other side, no ball crossing.
+
+| rule | glued with a reset | real with a reset |
+|---|---|---|
+| 4 tracked players (primary) | 7 / 38 (18%) | 33 / 222 (15%) |
+| same positions, all detections, no tracking | 12 / 38 (32%) | 89 / 222 (40%) |
+
+Bar: glued >= 50% AND real <= 10%. **NOT PROMISING.** Tracking does what it was meant to do on the false side (real clips with a "reset" 40% -> 15%: bystanders and waiting players are removed), but it finds the true reset in only 18% of glued clips.
+
+Why (post hoc, measured on the same samples): the pose layer doesn't see the players often enough. All 4 players were seen together in a median 24% of the interior time; 2+ people on the near half in 63% of samples, on the far half in 44%, none on the far half in 20%. A 1 s coast can't bridge that, and the rule needs >= 3 of 4 seen and still for a full second. So the next limit for glued clips is player detection (especially far side, every frame rather than every 3rd), not the tracker or the rule. Not tuned further on these clips.
