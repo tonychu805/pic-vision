@@ -18,6 +18,7 @@ import { ensureLocalProxySegments } from "./localProxy.js";
 import { getAutoSplitMinutes, makeDueParts, unsentParts, partSessionId, serialized, writeSessionMeta, readSessionMeta, stopTargets, startMatchesCurrent, listParts, SEGMENT_RE, SEGMENT_MINUTES, sessionEndReport, recentFinishedRecordings, RESEND_EVERY_MS } from "./autoSplit.js";
 import { processPendingHighResFetches } from "./highResFetch.js";
 import { grabAndUploadSnapshot } from "./calibration.js";
+import { startConsoleLiveView, stopConsoleLiveView } from "./liveStream.js";
 import { basename, join } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
 import { bookingEndsAt, startArrivedTooLate, noteBookingRecording, listBookingRecordings, findBookingRecording, updateBookingRecording, forgetBookingRecording, bookingsToFinish, sendDue, planAfterRestart } from "./bookingRecordings.js";
@@ -940,6 +941,10 @@ async function runCommand(command) {
   // Console-driven calibration (ADR-080) -- see calibration.js's header
   // for why this replaced ADR-077's "scoped out" call on moving it here.
   if (command.type === "grab_calibration_snapshot") return await grabAndUploadSnapshot(camera);
+  // The console's live view (liveStream.js): start renews a 90-second lease
+  // while its viewer is open; stop is the viewer closing.
+  if (command.type === "start_live_view") return startConsoleLiveView(camera);
+  if (command.type === "stop_live_view") return await stopConsoleLiveView(camera.id);
   // apply_calibration is no longer an agent command (ADR-084): the fit
   // needs OpenCV, so it runs on the operator's job runner instead and the
   // console turns those clicks into a `jobs` row, not a command for us.

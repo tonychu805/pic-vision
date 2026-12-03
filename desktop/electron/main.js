@@ -42,6 +42,7 @@ import { startCommandChannel, stopCommandChannel } from "./commandChannel.js";
 import { retentionSweep, retentionSummary } from "./recordingRetention.js";
 import { capture, shutdownAnalytics, isFeatureEnabled } from "./analytics.js";
 import { startLiveView, stopLiveView } from "./liveview.js";
+import { stopAllConsoleLiveViews } from "./liveStream.js";
 import { getEvents, clearEvents, logEvent, msg } from "./activityLog.js";
 import { runChecks } from "./diagnostics.js";
 import { runBandwidthTest, bandwidthStatus } from "./bandwidth.js";
@@ -823,6 +824,8 @@ app.on("window-all-closed", () => {
 app.on("before-quit", async (e) => {
   e.preventDefault();
   destroyTray();
+  // Before the recordings: a recording stopping restarts a watched camera's live-only ffmpeg.
+  await stopAllConsoleLiveViews();
   await stopAllRecordings();
   await stopLiveView(); // no-op if no live-view popup was open
   // A calibration snapshot left over from a modal closed mid-flow
