@@ -6760,3 +6760,16 @@ Pre-registration: `warmup-fresh/track4/PREREGISTERED.md`; code `warmup-fresh/tra
 Bar: glued >= 50% AND real <= 10%. **NOT PROMISING.** Tracking does what it was meant to do on the false side (real clips with a "reset" 40% -> 15%: bystanders and waiting players are removed), but it finds the true reset in only 18% of glued clips.
 
 Why (post hoc, measured on the same samples): the pose layer doesn't see the players often enough. All 4 players were seen together in a median 24% of the interior time; 2+ people on the near half in 63% of samples, on the far half in 44%, none on the far half in 20%. A 1 s coast can't bridge that, and the rule needs >= 3 of 4 seen and still for a full second. So the next limit for glued clips is player detection (especially far side, every frame rather than every 3rd), not the tracker or the rule. Not tuned further on these clips.
+
+## 2026-12-04 — Free vs YOLO follow-up: the 24 disagreement rallies are all real -> PASS
+
+Pre-registration: `warmup-fresh/freevsyolo/PREREGISTERED_labels.md` (written before any clip was cut). Items: every rally only one model found on the 3 raw 12-02 parts above, 19 free-only + 5 YOLO-only. Clip = rally start - 3 s to rally end. Operator labelled blind, shuffled (seed 1204), page "Pose check 1"; nothing on the page named the model.
+
+| | clips | real | warm-up | glued | other/unsure |
+|---|---|---|---|---|---|
+| free-only | 19 | 19 (100%) | 0 | 0 | 0 |
+| YOLO-only | 5 | 5 (100%) | 0 | 0 | 0 |
+
+Bar: free-only real >= 50% AND free-only warm-up share <= YOLO-only + 10 points. **PASS.** The +16.5% swing count of the free model is more real play found, not noise: on these 3 parts free finds 19 real points YOLO misses and misses 5 YOLO finds. Operator note: on some clips the start is too late or the end too early, but the play is a real point. Boundaries were not scored here (the labels say "is it a point", not "is it cut right"); a free-model boundary check would need its own test. 24 clips from one night at one venue: this says "the extras are not junk", nothing finer.
+
+Next: free model to staging (rebase on main with the archive-on-fallback fix, model files in production R2 first).
