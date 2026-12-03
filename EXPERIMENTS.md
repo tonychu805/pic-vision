@@ -6715,6 +6715,8 @@ Sample rule says score only at >= 8 delivered warm-ups; 12-01 holds 5, so 12-02 
 
 All 5 warm-ups sit in one share (1d0701f2: 5 -> 2). Lesson shares: 27e1fd5f real 2 -> 5, 2c661da7 real 3 -> 1 (no bar).
 
+**12-02 added (labelled 12-03, `warmup-fresh/fresh1202`, same procedure).** 3 new game shares (a 4th was the 00:xx share already in the 12-01 set); 34 clips labelled blind: real 31, glued 3, **warm-up 0**. Under x0.7: 4 clips swap places, real 27 -> 27, glued 3 -> 3, nothing else changes. Running total still 5 delivered warm-ups (bar needs >= 8), so still NOT SCORED; 12-03 is added once the day ends. Pooled interim, game shares (7): delivered real 57 / warm-up 5 / glued 4 -> x0.7 real 61 / warm-up 2 / glued 3.
+
 ## 2026-12-02 — Does the archive blur change ball tracking and pose? FAIL (blurred copies unusable as detector test input)
 
 Pre-registration: `warmup-fresh/blurtest/PREREGISTERED.md`. 2 raw PGC 12-02 parts (84d5275d, 144b46dd; 1112x626, 30 fps, 3.4 Mbit/s), copied from this workstation's own production jobs. Blurred = origin/main `redact_video` with the poses production stashes (hit-finder whole frame + far close-up), libx264 crf 26 (the CPU path; 0.5 Mbit/s). Control = same raw re-encoded at crf 26, no blur. All three through the origin/main production path (k14 at 0.5, adaptive threshold, detect_candidates, hit finder with YOLOv8n-pose).
