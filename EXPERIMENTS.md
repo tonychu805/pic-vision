@@ -6803,3 +6803,17 @@ Pre-registration: `warmup-fresh/freevsyolo2/recheck/PREREGISTERED.md` (after Pos
 | free-only | 26 | 15 | 6 | 5 |
 
 Lost whole points 7 vs found 15 (limit 25% = 3.75): **FAIL**. The loose "real" definition was not the cause: YOLO's extra clips are whole points 7 of 8. Free still nets +8 whole points on these 12 parts but drops 7 that YOLO catches; 5 of the 7 come from two 11-22 evening parts (20:11 x3, 19:26 x2). Next: find why free misses them (pose coverage vs swing threshold) before any staging.
+
+### 2026-12-04 Pose check 3 follow-up: rally scores of the lost and extra rallies (post hoc, not pre-registered)
+
+Scored every rally from both pipelines on the 12 Nov parts with the production 0-100 score (`src/select.py` `score_segments`; ball track only, no pose). Script: scratch `warmup-fresh/freevsyolo2/scores.py`, `score_report.py`. Top 10 pooled per day (4 parts each), a proxy for a session's top 10.
+
+| Day | YOLO top 10 | Free top 10 |
+|---|---|---|
+| 11-22 | 8 found by both, 2 YOLO-only whole points (74, 70) | 10 found by both |
+| 11-23 (quiet, only 2 / 5 rallies) | 1 both, 1 not a point | 1 both, 4 not a point |
+| 11-29 | 9 both, 1 YOLO-only real | 9 both, 1 free-only real |
+
+- The 7 lost whole points score 43-74 (median 54). Only 2 would reach their day's top 10 (both p01, 11-22 20:11). The other 5 rank 13th-32nd.
+- Rallies found by both: median 59 (YOLO) vs 61 (free).
+- Caveat: rallies found by both were never labelled, so a top 10 made of them is not proven clean.
