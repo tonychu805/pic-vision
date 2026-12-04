@@ -286,8 +286,9 @@ export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, o
             {deviceOnly ? (
               <>
                 <p style={{ fontSize: "var(--fs-body)", color: "var(--text-3)", margin: "6px 0 0" }}>{t("cloud.byCode")}</p>
-                <div style={{ marginTop: 12 }}>
-                  <button type="button" className="btn btn-secondary" onClick={onSignInAsOwner}>{t("cloud.signInOwner")}</button>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-primary" onClick={onSignInAsOwner}>{t("cloud.signInOwner")}</button>
+                  <span style={{ fontSize: "var(--fs-fine)", color: "var(--text-4)", lineHeight: 1.45 }}>{t("cloud.signInOwnerWhy")}</span>
                 </div>
               </>
             ) : (

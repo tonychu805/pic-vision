@@ -114,7 +114,9 @@ export default function App() {
       {!session && deviceOnly && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 16px", fontSize: "var(--fs-fine)", background: "color-mix(in srgb, var(--color-accent) 12%, transparent)", color: "var(--text-2)" }}>
           <span style={{ flex: 1 }}>{t("banner.byCode")}</span>
-          <button type="button" className="btn btn-ghost" onClick={() => { setSelectedCard(null); setNav("cloud"); }}>{t("banner.open")}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => setOwnerSignIn(true)} style={{ fontWeight: 600 }}>
+            {t("cloud.signInOwner")} →
+          </button>
         </div>
       )}
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
