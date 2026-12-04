@@ -6773,3 +6773,22 @@ Pre-registration: `warmup-fresh/freevsyolo/PREREGISTERED_labels.md` (written bef
 Bar: free-only real >= 50% AND free-only warm-up share <= YOLO-only + 10 points. **PASS.** The +16.5% swing count of the free model is more real play found, not noise: on these 3 parts free finds 19 real points YOLO misses and misses 5 YOLO finds. Operator note: on some clips the start is too late or the end too early, but the play is a real point. Boundaries were not scored here (the labels say "is it a point", not "is it cut right"); a free-model boundary check would need its own test. 24 clips from one night at one venue: this says "the extras are not junk", nothing finer.
 
 Next: free model to staging (rebase on main with the archive-on-fallback fix, model files in production R2 first).
+
+## 2026-12-04 — Free vs YOLO, second look on older PGC days (11-22, 11-23, 11-29): FAIL on "real points lost"
+
+Pre-registration: `warmup-fresh/freevsyolo2/PREREGISTERED.md` (written before parts were picked or run). 12 random 5-min PGC parts (4 per day, 09:00-23:00, seed 1205), none used to build or tune the free model. Raw main stream scaled to 1280x720 + production's 1112x626 crop (production uses the sub-stream; framing checked identical to 12-02, 12-02 calib reused). Shared k14 track, arm order alternated, feat/free-pose-model. Operator labelled the 61 disagreement clips blind ("Pose check 2").
+
+Rallies: YOLO 71, free 96, 53 matched at IoU >= 0.5 (75% of YOLO's). 3 parts empty for both.
+
+| | clips | real | other | warm-up |
+|---|---|---|---|---|
+| free-only | 43 | 34 (79%) | 9 | 0 |
+| YOLO-only | 18 | 14 (78%) | 4 | 0 |
+
+| bar | result | |
+|---|---|---|
+| free-only real >= 70% | 79% | pass |
+| free-only warm-up <= YOLO-only + 10 pts | 0% vs 0% | pass |
+| YOLO-only real <= 25% of free-only real | 14 vs limit 8.5 | **FAIL** |
+
+**Verdict: FAIL, no staging.** Free finds 34 real points YOLO misses and misses 14 real points YOLO finds (net +20 real, but it loses real points, unlike 12-02's 5/5). By day, YOLO-only real: 11-22 10, 11-23 0, 11-29 4. Post hoc (not a verdict): of the 14 YOLO-only real points, free covers at least half of 4 (cut differently), part of 2, none of 8; of the 34 free-only real, YOLO covers none of 26. Operator labelling rules: partial point = real, dead time only = other. Note the 25% bar was set strict on purpose; it is a "does it lose points" guard, not a "net better" test. Pooled with 12-02: free-only real 53/62, YOLO-only real 19/23.
