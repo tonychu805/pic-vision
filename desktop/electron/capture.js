@@ -26,6 +26,7 @@ import { assertUsableFrameRate } from "./cameras/frameRate.js";
 import { hasLocalProxy, localProxyDir, prepareLocalProxy } from "./localProxy.js";
 import Store from "electron-store";
 import { lastStderrLine } from "./redactText.js";
+import { canLiveView, commandLineHasDir, liveDirFor, recordingHooks, recordingOutputArgs } from "./liveOutput.js";
 
 const IS_WINDOWS = process.platform === "win32";
 
@@ -438,17 +439,23 @@ function spawnSegmenter(cameraId, slotName, url, slot, transport = "tcp") {
   // hit while *testing* dual capture standalone, 2026-10-08 -- that was
   // an artifact of the throwaway test script using .mp4; production has
   // always used .mkv, which doesn't have this limitation at all.)
+  // A sub-stream slot with a liveDir also writes the live view's pieces
+  // (liveOutput.js). A folder we can't make never costs the recording: it
+  // just records without them, exactly as before.
+  let liveDir = slot.liveDir ?? null;
+  if (liveDir) {
+    try {
+      mkdirSync(liveDir, { recursive: true });
+    } catch {
+      liveDir = null;
+    }
+  }
   const args = [
     "-rtsp_transport", transport,
     "-timeout", String(STREAM_TIMEOUT_US),
     "-i", url,
     "-use_wallclock_as_timestamps", "1",
-    "-c", "copy",
-    "-f", "segment",
-    "-segment_time", String(SEGMENT_MINUTES * 60),
-    "-segment_start_number", String(start),
-    "-reset_timestamps", "1",
-    path.join(slot.outDir, "session-%03d.mkv"),
+    ...recordingOutputArgs({ outDir: slot.outDir, startNumber: start, segmentSeconds: SEGMENT_MINUTES * 60, liveDir }),
   ];
   const proc = spawn(FFMPEG, args, { stdio: [IS_WINDOWS ? "pipe" : "ignore", "ignore", "pipe"] });
   // An EPIPE here means ffmpeg already exited; nothing is left to stop.
@@ -507,7 +514,16 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, t
 // (bookingRecordings.js). Pieces number on from the last one there, the
 // same way a dropped stream reconnects, so it stays one recording, one
 // session, one link.
-export function startRecording(camera, { resumeInto = null } = {}) {
+export function startRecording(camera, options = {}) {
+  if (active.has(camera.id)) throw new Error(tm("main.rec.already"));
+  // A live view running on its own holds one of the camera's connections;
+  // it lets go first (liveStream.js). Nobody watching: no wait, same path as before.
+  const waitForLiveView = recordingHooks.beforeStart(camera.id);
+  if (waitForLiveView) return waitForLiveView.then(() => startRecordingNow(camera, options));
+  return startRecordingNow(camera, options);
+}
+
+function startRecordingNow(camera, { resumeInto = null } = {}) {
   if (active.has(camera.id)) throw new Error(tm("main.rec.already"));
   // A low frame rate halves detection, so refuse below 25 fps by default.
   // The operator may enable a per-camera recording override; either low-fps
@@ -539,7 +555,9 @@ export function startRecording(camera, { resumeInto = null } = {}) {
 
   const startedAt = new Date().toISOString();
   const main = { proc: null, outDir, stderrTail: "", retryTimer: null };
-  const sub = hasSubStream ? { proc: null, outDir: subOutDir, stderrTail: "", retryTimer: null } : null;
+  const sub = hasSubStream
+    ? { proc: null, outDir: subOutDir, stderrTail: "", retryTimer: null, liveDir: canLiveView(camera) ? liveDirFor(camera.id) : null }
+    : null;
   const record = { main, sub, startedAt, stopping: false, interruptions: 0 };
   const transport = rtspTransportFor(camera);
   const proc = spawnSegmenter(camera.id, "main", authenticatedStreamUri(camera), main, transport);
@@ -673,6 +691,7 @@ function stopActiveRecording(cameraId, rec) {
   return Promise.all([stopSlot(rec.main), rec.sub ? stopSlot(rec.sub) : Promise.resolve()]).then(() => {
     if (active.get(cameraId) === rec) active.delete(cameraId);
     logEvent("recording_stopped", msg("log.recordingStopped"), rec.main.outDir);
+    recordingHooks.afterStop(cameraId);
     // Free, and better evidence than probing the live stream: this is
     // exactly what got captured and what the pipeline will be given. Also
     // how an RTSP camera's rate stays current after someone changes it in
@@ -745,7 +764,7 @@ function isOurRecordingProcess(pid, outDir) {
   } catch {
     return false; // not running (or not ours to signal)
   }
-  return commandLineOf(pid).includes(outDir);
+  return commandLineHasDir(commandLineOf(pid), outDir);
 }
 
 // The full command line of `pid`, or "" when it can't be read.
