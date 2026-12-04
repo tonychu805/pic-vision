@@ -6846,3 +6846,18 @@ Bar: W_free >= W_yolo - 3 (3 >= 2, met) and N_free <= N_yolo + 3 (54 > 51, misse
 By session, whole points (YOLO / free): only s1 (11-22 18:01) had real play: 5 / 3, plus 2+ points 1 / 2, not a point 4 / 5. The other 5 sessions: every top-10 clip of both models was "not a point". The extra non-points come from s3 (11-23 21:00): YOLO found only 5 rallies there, free 9, all not a point.
 
 Why so few points: stills of the top clip per session (mine, from the served clips) show a coach with ball baskets on court in s4 and s5 and a single player drilling in s2, so most sampled hours were lessons or drills, which no top 10 can fill with points. Picking sessions at random by clock time was a design flaw: the test mostly measured "how many clips does each model make from a lesson" (free makes more). What it says about points rests on one session. Lesson: pick test sessions that contain play (e.g. by Jev real rate) before labelling.
+
+## 2026-12-04 — Top-10 check 2, play hours only: free loses 5 whole points (limit 3) - FAIL, mostly by gluing two points
+
+Pre-registration: scratch `warmup-fresh/top10play/PREREGISTERED.md` (before the run). After check 1 drew 5 coaching hours of 6, the operator said "we should exclude coaching hours". Filter: a session counts as play if >= 50% of its production rallies have jev_real >= 0.5 (matched the operator's labels on all 6 sessions of check 1). 5 new play sessions (11-22 13:01, 11-23 18:00 and 19:00, 11-29 19:01 and 20:03 venue time) plus check 1's play session (11-22 18:01, labels reused). Same path, scoring, veto and blind labelling as check 1. 87 new clips (13 shared). Scripts `pick.py`, `run.py`, `top10.py`, `score.py`; `result.json`.
+
+| | top-10 clips | whole point | 2+ points | not a point |
+|---|---|---|---|---|
+| YOLO + v0 (production) | 60 | 49 | 3 | 8 |
+| free + v1 | 60 | 44 | 7 | 9 |
+
+Bar: W_free >= W_yolo - 3 (44 < 46, missed); N_free <= N_yolo + 3 (9 <= 11, met). **Verdict: FAIL.** Without the reused session the 5 new ones alone give 41 vs 44 (would pass at the limit); the pre-registered set includes it.
+
+Where the gap is: free's top 10s have as many clips with a point in them (whole + 2+: 51 vs 52) but more clips holding two points glued together (7 vs 3; 4 of the 5 multi clips only one model picked are free's). Glued clips are longer (median 26.7 s vs 16.5 s for whole points). So free's loss in the top 10 is mainly that v1 ends rallies late or bridges the dead time between points, not that it misses points. Operator note while labelling: "some ended too late (maybe during dead time people throw ball or air-swing)" (both models; not counted per clip).
+
+Not-a-point is close (9 vs 8), so the coaching-hour excess of check 1 does not carry to play hours.
