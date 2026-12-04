@@ -16,6 +16,7 @@ import {
   registerAgentOnce,
   registerWithCode,
   getCloudConnection,
+  reportOwnerSignedIn,
   stopHeartbeatLoop,
   sendHeartbeat,
   getHeartbeatState,
@@ -515,4 +516,23 @@ test("a setup code the console refuses says why, in a word the sign-in page can 
     });
   }
   assert.equal(getCloudConnection(), null, "nothing kept from a refusal");
+});
+
+test("each heartbeat tells the console whether the venue's account is signed in on this PC", async () => {
+  const bodies = [];
+  await withServer((req, res, body) => {
+    if (req.url === "/api/agents/heartbeat") bodies.push(JSON.parse(body));
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(req.url === "/api/agents/heartbeat" ? { cameras: [] } : { agentId: "a", apiToken: "t", brandName: "V" }));
+  }, async (url) => {
+    await registerWithCode("ABCDEFGH", url);
+    stopHeartbeatLoop();
+    reportOwnerSignedIn(() => false);
+    await sendHeartbeat();
+    reportOwnerSignedIn(() => true);
+    await sendHeartbeat();
+  });
+  disconnectCloud();
+  reportOwnerSignedIn(() => null);
+  assert.deepEqual(bodies.slice(-2).map((b) => b.ownerSignedIn), [false, true]);
 });

@@ -33,7 +33,7 @@ import { secureStoreFiles } from "./storeFiles.js";
 import { stopAllRecordings, recordingStatus, listRecordings, discardAllSnapshots, isRecording, activeOutDir, uploadDirFor } from "./capture.js";
 import { ensureLocalProxySegments } from "./localProxy.js";
 import { runCloudJob, pipelineStatus, pipelineStatusForRecording, cancelCloudJob } from "./pipeline.js";
-import { DEFAULT_CONSOLE_URL, registerWithCode, disconnectCloud, getCloudConnection, startHeartbeatLoop, whenDatabaseMoves, getAgentName, setAgentName, getOtherAgentNames, getOrCreateDeviceId, getCalibrationState, calibrationKnown, processCommandsNow, getHeartbeatState, autoSplitTick, autoSplitSendNow, bookingEndTick, recoverRecordingsAfterRestart } from "./cloud.js";
+import { DEFAULT_CONSOLE_URL, registerWithCode, reportOwnerSignedIn, disconnectCloud, getCloudConnection, startHeartbeatLoop, whenDatabaseMoves, getAgentName, setAgentName, getOtherAgentNames, getOrCreateDeviceId, getCalibrationState, calibrationKnown, processCommandsNow, getHeartbeatState, autoSplitTick, autoSplitSendNow, bookingEndTick, recoverRecordingsAfterRestart } from "./cloud.js";
 import { getAutoSplitMinutes, setAutoSplitMinutes, partSessionId } from "./autoSplit.js";
 import { applyPowerSettings, getPowerSettings, setKeepAwake, setOpenAtLogin } from "./power.js";
 import { signIn, signOut, getSession, getBrand, registerDevice, registrationStatus, resolveRegistrationForSession, currentAccessToken, expireAccessToken } from "./auth.js";
@@ -728,6 +728,7 @@ app.whenReady().then(() => {
   registerPipelineHandlers();
   registerCloudHandlers();
   registerAuthHandlers();
+  reportOwnerSignedIn(() => Boolean(getSession()));
   registerAnalyticsHandlers();
   registerActivityLogHandlers();
   registerDiagnosticsHandlers();

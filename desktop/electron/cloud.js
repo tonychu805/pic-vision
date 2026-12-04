@@ -659,6 +659,14 @@ async function cameraStatuses() {
   });
 }
 
+// Whether the venue's account is signed in on this PC, for /ops (2026-12-05):
+// a PC set up with a code may have nobody signed in. main.js supplies it
+// (auth.js imports this module, so it can't be imported back here).
+let ownerSignedIn = () => null;
+export function reportOwnerSignedIn(fn) {
+  ownerSignedIn = fn;
+}
+
 export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
   const connection = getCloudConnection();
   if (!connection) return;
@@ -681,6 +689,7 @@ export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
         // long into a session, minus 3 minutes, so part 1 isn't kept waiting
         // for a machine to start (2026-10-27).
         partMinutes: getAutoSplitMinutes(),
+        ownerSignedIn: ownerSignedIn(),
       }),
     });
     if (!res.ok) {
