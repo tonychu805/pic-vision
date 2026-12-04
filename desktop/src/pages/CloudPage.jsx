@@ -122,7 +122,7 @@ function UpdateRow() {
   );
 }
 
-export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, onConnectionChanged }) {
+export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, onConnectionChanged, deviceOnly, onSignInAsOwner, onDisconnected }) {
   const { t, lang } = useI18n();
   const [connection, setConnection] = useState(undefined); // undefined = loading
   const [registering, setRegistering] = useState(false);
@@ -216,6 +216,7 @@ export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, o
       await window.cloudAPI.disconnect();
       setConnection(null);
       onConnectionChanged?.();
+      onDisconnected?.();
     } catch (err) {
       setError(cleanIpcError(err, t));
     }
@@ -282,6 +283,17 @@ export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, o
                 {t("cloud.signedInAs", { email: session.user.email })}
               </p>
             )}
+            {deviceOnly ? (
+              <>
+                <p style={{ fontSize: "var(--fs-body)", color: "var(--text-3)", margin: "6px 0 0" }}>{t("cloud.byCode")}</p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-secondary" onClick={onSignInAsOwner}>{t("cloud.signInOwner")}</button>
+                  <button type="button" className="btn btn-ghost" onClick={() => { if (window.confirm(t("cloud.disconnectConfirm"))) disconnect(); }}>
+                    {t("cloud.disconnectPc")}
+                  </button>
+                </div>
+              </>
+            ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
               <button type="button" className="btn btn-secondary" onClick={signOut} disabled={signingOut}>
                 {signingOut ? t("cloud.signingOut") : t("cloud.signOut")}
@@ -292,6 +304,7 @@ export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, o
                 {connection.removed ? t("cloud.keepsRecording") : t("cloud.keepsRecordingReporting")}
               </span>
             </div>
+            )}
           </>
         ) : (
           <>

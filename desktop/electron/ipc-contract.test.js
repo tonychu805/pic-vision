@@ -62,6 +62,9 @@ const FRESH_INPUT_ONLY = new Set([
   // { ...properties } built by the renderer for one telemetry event.
   // Never a stored entity, and nothing reads a credential off it.
   "analytics:capture",
+  // A setup code and a PC name typed on the sign-in page (2026-12-04). Two
+  // strings, no stored entity; the device key it returns stays in main.
+  "cloud:registerWithCode",
 ]);
 
 // Which parameters count as "an object from the renderer".

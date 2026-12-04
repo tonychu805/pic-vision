@@ -33,7 +33,7 @@ import { secureStoreFiles } from "./storeFiles.js";
 import { stopAllRecordings, recordingStatus, listRecordings, discardAllSnapshots, isRecording, activeOutDir, uploadDirFor } from "./capture.js";
 import { ensureLocalProxySegments } from "./localProxy.js";
 import { runCloudJob, pipelineStatus, pipelineStatusForRecording, cancelCloudJob } from "./pipeline.js";
-import { DEFAULT_CONSOLE_URL, disconnectCloud, getCloudConnection, startHeartbeatLoop, whenDatabaseMoves, getAgentName, setAgentName, getOtherAgentNames, getOrCreateDeviceId, getCalibrationState, calibrationKnown, processCommandsNow, getHeartbeatState, autoSplitTick, autoSplitSendNow, bookingEndTick, recoverRecordingsAfterRestart } from "./cloud.js";
+import { DEFAULT_CONSOLE_URL, registerWithCode, disconnectCloud, getCloudConnection, startHeartbeatLoop, whenDatabaseMoves, getAgentName, setAgentName, getOtherAgentNames, getOrCreateDeviceId, getCalibrationState, calibrationKnown, processCommandsNow, getHeartbeatState, autoSplitTick, autoSplitSendNow, bookingEndTick, recoverRecordingsAfterRestart } from "./cloud.js";
 import { getAutoSplitMinutes, setAutoSplitMinutes, partSessionId } from "./autoSplit.js";
 import { applyPowerSettings, getPowerSettings, setKeepAwake, setOpenAtLogin } from "./power.js";
 import { signIn, signOut, getSession, getBrand, registerDevice, registrationStatus, resolveRegistrationForSession, currentAccessToken, expireAccessToken } from "./auth.js";
@@ -484,6 +484,15 @@ function registerCloudHandlers() {
     // be rebound to it -- a subscription filtered on the old id would go
     // quiet without ever erroring.
     await syncCommandChannel();
+    return connection;
+  });
+  // A setup code from /ops instead of the owner's sign-in (2026-12-04). Two
+  // strings typed on the sign-in page; the PC name is saved first so the
+  // console shows it from the first heartbeat. The device key stays in main.
+  ipcMain.handle("cloud:registerWithCode", async (_event, code, name) => {
+    if (String(name ?? "").trim()) setAgentName(name);
+    const { apiToken: _apiToken, ...connection } = await registerWithCode(code);
+    await syncCommandChannel().catch(() => {});
     return connection;
   });
   ipcMain.handle("cloud:status", async () => {
