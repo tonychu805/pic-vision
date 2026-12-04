@@ -12,7 +12,7 @@
 // (tab closed, network gone) and everything here stops by itself. Nothing is
 // kept: pieces roll over on disk, and the bucket deletes its copies after a day.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { FFMPEG } from "./binaries.js";
 import { activeOutDir, authenticatedSubStreamUri, rtspTransportFor } from "./capture.js";
@@ -73,11 +73,18 @@ export function isConsoleLiveViewOn(cameraId) {
 
 function startStandalone(s) {
   if (s.proc || s.handingOver || !sessions.has(s.camera.id) || activeOutDir(s.camera.id)) return;
+  const dir = liveDirFor(s.camera.id);
+  try {
+    mkdirSync(dir, { recursive: true });
+  } catch (err) {
+    console.error(`[live] ${s.camera.label}: ${err.message}`);
+    return;
+  }
   const proc = spawn(FFMPEG, [
     "-rtsp_transport", rtspTransportFor(s.camera, "sub"),
     "-timeout", String(STREAM_TIMEOUT_US),
     "-i", authenticatedSubStreamUri(s.camera),
-    ...standaloneOutputArgs(liveDirFor(s.camera.id)),
+    ...standaloneOutputArgs(dir),
   ], { stdio: ["ignore", "ignore", "ignore"] });
   s.proc = proc;
   proc.once("exit", () => {
