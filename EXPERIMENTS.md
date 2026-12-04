@@ -6817,3 +6817,17 @@ Scored every rally from both pipelines on the 12 Nov parts with the production 0
 - The 7 lost whole points score 43-74 (median 54). Only 2 would reach their day's top 10 (both p01, 11-22 20:11). The other 5 rank 13th-32nd.
 - Rallies found by both: median 59 (YOLO) vs 61 (free).
 - Caveat: rallies found by both were never labelled, so a top 10 made of them is not proven clean.
+
+### 2026-12-04 Far-side players: true recall of both pose models (operator count) - free 98.6%, YOLO 97.2%
+
+Pre-registered in scratch `warmup-fresh/farcount/PREREGISTERED.md` before any frame was picked. 86 frames of play (ball-track only, seed 1209; 100 planned, quiet parts had too few) from the 12 November parts of Pose check 2, production input 1112x626. Operator counted the main court's far-side players, blind (whole frame + production's far close-up). Models: each one's far-half on-court people as `hit_finder.people_per_frame` keeps them (close-up pass), production settings, GPU fp16. Scripts `pick.py`, `models.py`, `score.py`.
+
+| | YOLO + v0 (production) | free (YOLOX-m/s + RTMPose-s) |
+|---|---|---|
+| far players found (of 144 counted) | 140 (97.2%) | **142 (98.6%)** |
+| extra people per frame | 0.08 | 0.07 |
+| frames with the exact count | 75 / 86 | 79 / 86 |
+
+Operator: 60 frames with 2 far players, 24 with 1, 2 with 0. The models differ on only 6 frames (3 each way).
+
+Decision (pre-registered): free recall >= 95% -> far-side detection is not the problem; methods 1-2 (lower DET_CONF, larger close-up input) dropped. So the free model's lost points (Pose check 3) are not explained by unseen far players; next suspects are swing reading (wrists during fast swings) and hit_finder_v1's cut. Caveat: recall is by count per frame, not matched person by person, so a false person could hide a miss in the same frame (extras are 0.07-0.08 per frame, so at most a few).
