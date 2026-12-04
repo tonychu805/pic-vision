@@ -6792,3 +6792,14 @@ Rallies: YOLO 71, free 96, 53 matched at IoU >= 0.5 (75% of YOLO's). 3 parts emp
 | YOLO-only real <= 25% of free-only real | 14 vs limit 8.5 | **FAIL** |
 
 **Verdict: FAIL, no staging.** Free finds 34 real points YOLO misses and misses 14 real points YOLO finds (net +20 real, but it loses real points, unlike 12-02's 5/5). By day, YOLO-only real: 11-22 10, 11-23 0, 11-29 4. Post hoc (not a verdict): of the 14 YOLO-only real points, free covers at least half of 4 (cut differently), part of 2, none of 8; of the 34 free-only real, YOLO covers none of 26. Operator labelling rules: partial point = real, dead time only = other. Note the 25% bar was set strict on purpose; it is a "does it lose points" guard, not a "net better" test. Pooled with 12-02: free-only real 53/62, YOLO-only real 19/23.
+
+## 2026-12-04 — Pose check 3: the no-overlap disagreements re-labelled as whole points: free still loses whole points
+
+Pre-registration: `warmup-fresh/freevsyolo2/recheck/PREREGISTERED.md` (after Pose check 2's FAIL, before re-labelling; a failed-serve note was added when 29 of 34 were answered, operator told to revisit). Items: the 34 Pose check 2 "real" clips with no overlap at all with the other model (8 YOLO-only, 26 free-only), new ids, blind. Sharper buttons: whole point / part of a point / 2+ points / not a point / can't tell.
+
+| | clips | whole point | part | not a point |
+|---|---|---|---|---|
+| YOLO-only | 8 | 7 | 0 | 1 |
+| free-only | 26 | 15 | 6 | 5 |
+
+Lost whole points 7 vs found 15 (limit 25% = 3.75): **FAIL**. The loose "real" definition was not the cause: YOLO's extra clips are whole points 7 of 8. Free still nets +8 whole points on these 12 parts but drops 7 that YOLO catches; 5 of the 7 come from two 11-22 evening parts (20:11 x3, 19:26 x2). Next: find why free misses them (pose coverage vs swing threshold) before any staging.
