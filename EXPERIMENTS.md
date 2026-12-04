@@ -6831,3 +6831,18 @@ Pre-registered in scratch `warmup-fresh/farcount/PREREGISTERED.md` before any fr
 Operator: 60 frames with 2 far players, 24 with 1, 2 with 0. The models differ on only 6 frames (3 each way).
 
 Decision (pre-registered): free recall >= 95% -> far-side detection is not the problem; methods 1-2 (lower DET_CONF, larger close-up input) dropped. So the free model's lost points (Pose check 3) are not explained by unseen far players; next suspects are swing reading (wrists during fast swings) and hit_finder_v1's cut. Caveat: recall is by count per frame, not matched person by person, so a false person could hide a miss in the same frame (extras are 0.07-0.08 per frame, so at most a few).
+
+## 2026-12-04 — Top-10 check: free vs YOLO top 10s on 6 fresh sessions (operator labels) - FAIL, but mostly lesson hours
+
+Pre-registration: scratch `warmup-fresh/top10pose/PREREGISTERED.md` (written before the run). 6 one-hour PGC sessions (72 parts), 2 each from 11-22, 11-23, 11-29, picked at random from venue hours (seed 1207). Production path for both models; per session, every rally scored with `score_segments`, the two-ball veto applied, top 10 kept (Jev and badges not simulated). Union of both top 10s labelled blind: 103 clips, 11 shared (IoU >= 0.9). Scripts `run.py`, `top10.py`, `score.py`; result `result.json`.
+
+| | top-10 clips | whole point | part | 2+ points | not a point |
+|---|---|---|---|---|---|
+| YOLO + v0 (production) | 55 | 5 | 1 | 1 | 48 |
+| free + v1 | 59 | 3 | 0 | 2 | 54 |
+
+Bar: W_free >= W_yolo - 3 (3 >= 2, met) and N_free <= N_yolo + 3 (54 > 51, missed). **Verdict: FAIL.**
+
+By session, whole points (YOLO / free): only s1 (11-22 18:01) had real play: 5 / 3, plus 2+ points 1 / 2, not a point 4 / 5. The other 5 sessions: every top-10 clip of both models was "not a point". The extra non-points come from s3 (11-23 21:00): YOLO found only 5 rallies there, free 9, all not a point.
+
+Why so few points: stills of the top clip per session (mine, from the served clips) show a coach with ball baskets on court in s4 and s5 and a single player drilling in s2, so most sampled hours were lessons or drills, which no top 10 can fill with points. Picking sessions at random by clock time was a design flaw: the test mostly measured "how many clips does each model make from a lesson" (free makes more). What it says about points rests on one session. Lesson: pick test sessions that contain play (e.g. by Jev real rate) before labelling.
