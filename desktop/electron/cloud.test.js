@@ -14,6 +14,9 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 import {
   registerAgentOnce,
+  registerWithCode,
+  getCloudConnection,
+  reportOwnerSignedIn,
   stopHeartbeatLoop,
   sendHeartbeat,
   getHeartbeatState,
@@ -478,4 +481,58 @@ test("registering again sends the token this machine was using; a first registra
     assert.equal(bodies[1].previousApiToken, "tok-1");
     disconnectCloud();
   });
+});
+
+// Setup codes (2026-12-04): staff connect a PC to a venue without the owner's
+// password. The console decides; here, what each answer becomes.
+test("a setup code connects the PC with nobody signed in, sending the code and this PC's id", async () => {
+  let sent;
+  await withServer((req, res, body) => {
+    sent = { path: req.url, auth: req.headers.authorization, body: JSON.parse(body) };
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ agentId: "agent-code", apiToken: "tok", brandName: "Code Venue", brandTimezone: "Asia/Taipei" }));
+  }, async (url) => {
+    const connection = await registerWithCode("abcd-efgh", url);
+    assert.equal(connection.agentId, "agent-code");
+    assert.equal(connection.userId, null, "no account: the owner signing in later is accepted as the same venue");
+    assert.equal(connection.via, "code", "what lets the app open with nobody signed in");
+    assert.equal(getCloudConnection().brandName, "Code Venue", "kept, so heartbeats start");
+  });
+  stopHeartbeatLoop();
+  assert.equal(sent.path, "/api/agents/register-with-code");
+  assert.equal(sent.auth, undefined, "no owner session is sent");
+  assert.equal(sent.body.code, "abcd-efgh");
+  assert.ok(sent.body.deviceId, "the same device id an owner's sign-in would send");
+  disconnectCloud();
+});
+
+test("a setup code the console refuses says why, in a word the sign-in page can put in a sentence", async () => {
+  for (const [status, word] of [[400, "code"], [429, "tooMany"], [500, "server"]]) {
+    await withServer((req, res) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "x" }));
+    }, async (url) => {
+      await assert.rejects(registerWithCode("ABCDEFGH", url), new RegExp(`^Error: ${word}$`), String(status));
+    });
+  }
+  assert.equal(getCloudConnection(), null, "nothing kept from a refusal");
+});
+
+test("each heartbeat tells the console whether the venue's account is signed in on this PC", async () => {
+  const bodies = [];
+  await withServer((req, res, body) => {
+    if (req.url === "/api/agents/heartbeat") bodies.push(JSON.parse(body));
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(req.url === "/api/agents/heartbeat" ? { cameras: [] } : { agentId: "a", apiToken: "t", brandName: "V" }));
+  }, async (url) => {
+    await registerWithCode("ABCDEFGH", url);
+    stopHeartbeatLoop();
+    reportOwnerSignedIn(() => false);
+    await sendHeartbeat();
+    reportOwnerSignedIn(() => true);
+    await sendHeartbeat();
+  });
+  disconnectCloud();
+  reportOwnerSignedIn(() => null);
+  assert.deepEqual(bodies.slice(-2).map((b) => b.ownerSignedIn), [false, true]);
 });

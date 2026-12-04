@@ -112,6 +112,7 @@ contextBridge.exposeInMainWorld("pipelineAPI", {
 
 contextBridge.exposeInMainWorld("cloudAPI", {
   register: () => ipcRenderer.invoke("cloud:register"),
+  registerWithCode: (code, name) => ipcRenderer.invoke("cloud:registerWithCode", code, name),
   registrationStatus: () => ipcRenderer.invoke("cloud:registrationStatus"),
   status: () => ipcRenderer.invoke("cloud:status"),
   disconnect: () => ipcRenderer.invoke("cloud:disconnect"),

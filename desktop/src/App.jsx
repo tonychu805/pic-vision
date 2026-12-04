@@ -22,6 +22,11 @@ export default function App() {
   // resolved, so a fresh launch never flashes the main UI before falling
   // back to sign-in.
   const [session, setSession] = useState(undefined);
+  // Connected with a setup code from /ops and nobody signed in (2026-12-04):
+  // the app still opens, because the PC runs on its own device key.
+  // `ownerSignIn` is the venue's account signing in on such a PC.
+  const [deviceOnly, setDeviceOnly] = useState(false);
+  const [ownerSignIn, setOwnerSignIn] = useState(false);
   // Whether this machine is registered to the account that's signed in.
   // Checked on launch and after every sign-in: a device connected as
   // somebody else is reporting to the wrong venue right now, so it's
@@ -38,7 +43,17 @@ export default function App() {
     window.cloudAPI?.registrationStatus().then(setRegistration).catch(() => setRegistration(null));
 
   useEffect(() => {
-    window.authAPI?.getSession().then(setSession).catch(() => setSession(null));
+    window.authAPI?.getSession()
+      .then(async (s) => {
+        if (!s) {
+          // Only a PC that joined with a code and no account since; one the owner
+          // set up still asks for a sign-in after they sign out, as before.
+          const c = await window.cloudAPI?.status().catch(() => null);
+          setDeviceOnly(c?.via === "code" && !c.userId);
+        }
+        setSession(s ?? null);
+      })
+      .catch(() => setSession(null));
   }, []);
 
   useEffect(() => {
@@ -83,12 +98,27 @@ export default function App() {
           onSignedOut={() => { setSession(null); setRegistration(null); }}
         />
       )}
-      {!session ? (
+      {(!session && !deviceOnly) || ownerSignIn ? (
         // undefined (still checking) renders the same empty pane as null
         // (signed out) would flash into a moment later -- not worth a
         // separate spinner state for a local electron-store read.
-        session === null && <SignInPage onSignedIn={setSession} />
+        session !== undefined && (
+          <SignInPage
+            onSignedIn={(s) => { setSession(s); setDeviceOnly(false); setOwnerSignIn(false); }}
+            onCodeConnected={() => { setDeviceOnly(true); setConnectionEpoch((n) => n + 1); }}
+            onBack={ownerSignIn ? () => setOwnerSignIn(false) : undefined}
+          />
+        )
       ) : (
+      <>
+      {!session && deviceOnly && (
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 16px", fontSize: "var(--fs-fine)", background: "color-mix(in srgb, var(--color-accent) 12%, transparent)", color: "var(--text-2)" }}>
+          <span style={{ flex: 1 }}>{t("banner.byCode")}</span>
+          <button type="button" className="btn btn-ghost" onClick={() => setOwnerSignIn(true)} style={{ fontWeight: 600 }}>
+            {t("cloud.signInOwner")} →
+          </button>
+        </div>
+      )}
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
         <Sidebar
           // "detail" is reached from the Cameras tab and has no nav entry
@@ -147,13 +177,17 @@ export default function App() {
           {nav === "cloud" && (
             <CloudPage
               session={session}
+              deviceOnly={!session && deviceOnly}
               onSignedOut={() => setSession(null)}
+              onSignInAsOwner={() => setOwnerSignIn(true)}
+              onDisconnected={() => { if (!session) setDeviceOnly(false); }}
               connectionEpoch={connectionEpoch}
               onConnectionChanged={() => setConnectionEpoch((n) => n + 1)}
             />
           )}
         </div>
       </div>
+      </>
       )}
     </div>
   );
