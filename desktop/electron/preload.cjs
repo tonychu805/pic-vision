@@ -131,6 +131,9 @@ contextBridge.exposeInMainWorld("authAPI", {
 
 contextBridge.exposeInMainWorld("updatesAPI", {
   check: () => ipcRenderer.invoke("updates:check"),
+  download: () => ipcRenderer.invoke("updates:download"),
+  state: () => ipcRenderer.invoke("updates:state"),
+  install: () => ipcRenderer.invoke("updates:install"),
 });
 
 contextBridge.exposeInMainWorld("analyticsAPI", {
