@@ -6918,3 +6918,18 @@ Pre-registration: scratch `warmup-fresh/top10rule/PREREGISTERED.md` (before the 
 | B (rule) | 60 | **50** | 1 | 2 | 7 |
 
 Bar W_B >= W_A + 3 (50 >= 43) and N_B <= N_A + 2 (7 <= 10): **PASS**. By session, whole points A / B: 7/7, 10/9, 5/8, 6/10, 4/6, 8/10 (better or equal in 5 of 6). The gain comes from glued clips (11 -> 2) becoming single whole points. Next: implement in `src/hit_finder.py` on a branch, then staging.
+
+## 2026-12-05 — CORRECTION: the 12-04/12-05 top-10 checks and the point-timing study scored clips without production's 3 s lead-in
+
+Production cuts each top-10 clip from `rally start - 3.0 s` to `rally end + 0 s` (`scripts/top_rallies_reel.py` PAD_SEC = 3.0, END_PAD_SEC = 0.0, via `src/render.py` cut_clips). Every clip in top-10 checks 1-3, the point-timing marks' "today" rows and the serve detector's builder test used the hit finder's span (first hit - 0.5 s, last hit + 1.5 s) with no lead-in. Ends were production-correct; starts were 3 s later than players see.
+
+Re-scored on the 78 timed points with the 3 s lead-in (YOLO + v0):
+
+| | glued | serve cut | end cut | no clip | end late 75th pct |
+|---|---|---|---|---|---|
+| as players see it today | 11 | 5 | 10 | 4 | 3.9 s |
+| ball_near >= 6, end +1 s, lead-in 3 s | 3 | 4 | 8 | 9 | 2.8 s |
+
+So: "production starts after the serve on 32% of points" (12-05 entry above) is wrong for what players see: it is 5/78 (6%). The serve detector's main motivation (missed serve starts) mostly disappears. Glued points are real and larger with the lead-in (11/78). The ball rule still removes most of them; its cost is 5 more points with no clip.
+
+Check 3's PASS compared A without lead-in against B with a 1.5 s lead-in. Its gain was glued clips 11 -> 2, a chain property the lead-in does not create, but the labelled clips were not production-shaped. Free vs YOLO checks 1-2 compared both arms on the same unpadded footing, so their verdicts stand as comparisons, not as "what players see".
