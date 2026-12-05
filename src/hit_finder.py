@@ -39,6 +39,12 @@ MIN_TURNS, DEEP_FT, DEEP_MAX_FT, DEEP_WINDOW = 4, 15.0, 28.0, 3.0
 CROSS_GAP = 6.0
 SERVE_PAUSE, SERVE_QUIET = 1.5, 1.0
 SETUP_FT, SETUP_HOLD, SETUP_DEAD = 1.0, 2.0, 1.5
+# Between points players air-swing and walk back, and the model accepts those swings although the ball is barely
+# tracked near them; each one keeps the chain alive and glues two points into one clip. An accepted hit needs the
+# ball seen on >= HIT_BALL_NEAR of the 31 frames around it, and a rally ends END_AFTER_HIT s after its last hit
+# (blind top-10 check 2026-12-05, production-shaped clips: 53 whole points vs 42, glued 12 -> 3; EXPERIMENTS).
+HIT_BALL_NEAR = 6
+END_AFTER_HIT = 2.5
 # Cost (2026-11-12): pose every STRIDE-th frame. 2 halves the pose work; on
 # the 9 PGC parts it found 6 fewer of 89 real rallies and flagged 22 fewer
 # (F 0.610 vs 0.604, EXPERIMENTS 2026-11-12). Serve set-ups are sampled
@@ -277,7 +283,7 @@ def build(C, prob, cut, gap, crossings=None, setups=None):
     """Accepted hits (prob >= cut) chained while gaps <= gap s, cut between points; [{start, end}] in seconds."""
     xs = sorted(crossings or [])
     chains = []
-    for c in (c for c, p in zip(C, prob) if p >= cut):
+    for c in (c for c, p in zip(C, prob) if p >= cut and c["ball_near"] >= HIT_BALL_NEAR):
         pause = c["t"] - chains[-1][-1]["t"] if chains else None
         # A ball crossing the net during the pause means the rally is still on.
         live = crossings is not None and pause is not None and \
@@ -300,7 +306,7 @@ def build(C, prob, cut, gap, crossings=None, setups=None):
         if 1 + sum(a["side"] != b["side"] for a, b in zip(ch, ch[1:])) < MIN_TURNS or \
                 not any(DEEP_FT <= c["from_net"] <= DEEP_MAX_FT for c in ch if c["t"] - ch[0]["t"] <= DEEP_WINDOW):
             continue
-        out.append({"start": ch[0]["t"] - 0.5, "end": ch[-1]["t"] + 1.5})
+        out.append({"start": ch[0]["t"] - 0.5, "end": ch[-1]["t"] + END_AFTER_HIT})
     return out
 
 

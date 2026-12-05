@@ -37,13 +37,13 @@ def test_a_model_for_other_features_is_refused(tmp_path):
         HF.Model(str(bad))
 
 
-def swing(t, side, from_net):
-    return {"t": t, "side": side, "from_net": from_net}
+def swing(t, side, from_net, ball_near=20):
+    return {"t": t, "side": side, "from_net": from_net, "ball_near": ball_near}
 
 
 def test_four_alternating_swings_with_a_deep_start_make_a_rally():
     C = [swing(10, "near", 20), swing(11, "far", 10), swing(12, "near", 5), swing(13, "far", 5)]
-    assert HF.build(C, [0.9] * 4, 0.7, 3.0) == [{"start": 9.5, "end": 14.5}]
+    assert HF.build(C, [0.9] * 4, 0.7, 3.0) == [{"start": 9.5, "end": 15.5}]
 
 
 def test_three_turns_or_no_deep_start_or_low_scores_make_none():
@@ -60,11 +60,26 @@ def two_points():
 
 def test_a_quiet_pause_before_a_deep_swing_starts_a_new_point():
     assert HF.build(two_points(), [0.9] * 8, 0.7, 3.0, crossings=[]) == \
-        [{"start": 9.5, "end": 14.5}, {"start": 14.5, "end": 19.5}]
+        [{"start": 9.5, "end": 15.5}, {"start": 14.5, "end": 20.5}]
 
 
 def test_the_same_pause_with_the_ball_crossing_the_net_stays_one_rally():
-    assert HF.build(two_points(), [0.9] * 8, 0.7, 3.0, crossings=[14.5]) == [{"start": 9.5, "end": 19.5}]
+    assert HF.build(two_points(), [0.9] * 8, 0.7, 3.0, crossings=[14.5]) == [{"start": 9.5, "end": 20.5}]
+
+
+def test_a_swing_with_the_ball_barely_seen_does_not_join_two_points():
+    # Two points 3.5 s apart split on their own (chain gap 3 s); a swing in between joins them only if the ball was seen.
+    first = [swing(10, "near", 20), swing(11, "far", 10), swing(12, "near", 5), swing(13, "far", 5)]
+    second = [swing(16.5, "near", 20), swing(17.5, "far", 10), swing(18.5, "near", 5), swing(19.5, "far", 5)]
+    between = {"seen": swing(14.8, "far", 10, ball_near=HF.HIT_BALL_NEAR), "air": swing(14.8, "far", 10, ball_near=3)}
+    rallies = {k: HF.build(first + [b] + second, [0.9] * 9, 0.7, 3.0, crossings=[13.5, 16.0]) for k, b in between.items()}
+    assert len(rallies["seen"]) == 1
+    assert len(rallies["air"]) == 2
+
+
+def test_a_rally_ends_after_its_last_well_seen_hit():
+    pts = two_points()[:4] + [swing(14.0, "near", 5, ball_near=2)]
+    assert HF.build(pts, [0.9] * 5, 0.7, 3.0) == [{"start": 9.5, "end": 13 + HF.END_AFTER_HIT}]
 
 
 class FakeModel:
