@@ -6907,3 +6907,14 @@ In the rally builder (exploratory, all 78 timed points, YOLO + v0; detected serv
 | detector p >= 0.5 + B | 2 | 7 | 9 | 10 | 2.8 s |
 
 The detector adds 5 fewer serve cuts on top of B, not enough to build on yet; the ball rule's cost (no clip 5 -> 9-10) is the main risk, which check 3 measures.
+
+## 2026-12-05 — Top-10 check 3: production + clip-boundary rule gives 50 whole points vs 40 - PASS
+
+Pre-registration: scratch `warmup-fresh/top10rule/PREREGISTERED.md` (before the run; encoder note added before any result). A = production (YOLOv8n-pose + hit_finder_v0); B = A + drop accepted hits with ball_near < 6 before chaining, start 1.5 s earlier, end 1.0 s later. Same poses. 6 play hours never used before (11-22 11:01, 12:01, 14:01, 15:01; 11-29 18:01, 19:03 venue time). 110 blind clips (10 shared). Parts converted with libx264 crf 20 (driver update broke NVENC; production's own fallback).
+
+| | top-10 clips | whole point | part of a point | 2+ points glued | not a point |
+|---|---|---|---|---|---|
+| A (production) | 60 | 40 | 1 | 11 | 8 |
+| B (rule) | 60 | **50** | 1 | 2 | 7 |
+
+Bar W_B >= W_A + 3 (50 >= 43) and N_B <= N_A + 2 (7 <= 10): **PASS**. By session, whole points A / B: 7/7, 10/9, 5/8, 6/10, 4/6, 8/10 (better or equal in 5 of 6). The gain comes from glued clips (11 -> 2) becoming single whole points. Next: implement in `src/hit_finder.py` on a branch, then staging.
