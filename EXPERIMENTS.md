@@ -6957,3 +6957,18 @@ Pre-registration: scratch `warmup-fresh/top10free/PREREGISTERED.md` (before the 
 Bar W_F >= W_Y - 3 (51 >= 50) and N_F <= N_Y + 3 (5 <= 8): **PASS**. By session whole points Y / F: 7/8, 10/10, 10/9, 10/10, 6/5, 10/9. First pass for the Apache-2.0 pose path; the rule removed the gluing that failed check 2 (free glued 7 -> 4 of 60). Caveat: these 6 hours were already used once (check 3, testing the rule on YOLO); a confirmation on fresh recordings is still needed before production.
 
 Warm-up follow-up (post hoc, operator: treat every "not a point" here as a warm-up): the early-session down-weight (score x 0.7 at 0 min rising to x1 at 25 min, `warmup-fresh/sim/`) would remove the 5 early ones (11-29 18:01 hour, 3-5 min in) from both arms' top 10s, but not the 4-5 at 27-31 min in the 11-22 11:01 hour (past its 25 min window). Replacement clips are unlabelled.
+
+## 2026-12-05 — Early-session down-weight x0.7, fresh days 12-01..12-04: sample never reached (5 warm-ups), all bars met on what there is
+
+Pre-registration: scratch `warmup-fresh/fresh1201/PREREGISTERED.md` (2026-12-02): score once delivered top 10s hold >= 8 warm-ups, adding whole PGC days. Operator labelled 12-01 (73 clips), 12-02 (34), 12-03 (80), 12-04 (60), blind. Delivered warm-ups: 5, all on 12-01 (12-02..12-04: 0). Sample rule not met; not a verdict.
+
+Game shares (lesson shares = >= 6 "other" delivered, excluded):
+
+| | warm-up | real | glued | other |
+|---|---|---|---|---|
+| delivered (production) | 5 | 133 | 5 | 3 |
+| top 10 under x0.7 | 2 | 139 | 4 | 1 |
+
+Each bar met on these numbers (warm-ups -60%, real +6, warm-up + glued 10 -> 6). Lesson shares: real 9 -> 15, other 46 -> 39. Two-pair warm-ups in delivered top 10s look rare now (5 of ~240 game clips); the larger non-point group is coaching.
+
+Coaching-session signal (post hoc, same 16 labelled shares): share of a session's rallies with jev_real >= 0.5 misfires (a real game, 050baf31, had 0.04 though Jev labelled 25/28 real_point); share of rallies Jev labels "practice" separates all 16 (coaching 0.44-0.56, games <= 0.16). Within coaching shares no labelled clip had jev_real >= 0.7. Mixed game+coaching shares (6-9 "other" each) are not caught by any session rule.
