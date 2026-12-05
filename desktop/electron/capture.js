@@ -376,6 +376,11 @@ export function isRecording(cameraId) {
   return active.has(cameraId);
 }
 
+/** Any camera recording on this PC: an update never installs then (updater.js). */
+export function anyRecording() {
+  return active.size > 0;
+}
+
 export function recordingStatus(cameraId) {
   const rec = active.get(cameraId);
   return rec ? { recording: true, outDir: rec.main.outDir, startedAt: rec.startedAt } : { recording: false };
