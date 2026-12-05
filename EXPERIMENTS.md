@@ -6944,3 +6944,16 @@ Pre-registration: scratch `warmup-fresh/top10rule/prod/PREREGISTERED.md`. Same t
 | B (ball_near >= 6 before chaining, end + 1 s) | **53** | 3 | 4 |
 
 Bar W_B >= W_A + 3 (53 >= 45) and N_B <= N_A + 2 (4 <= 8): **PASS**. By session, whole points A / B: 8/8, 10/10, 6/9, 7/10, 3/6, 8/10 (never worse). Matches check 3 (50 vs 40) and the timing re-score (glued 11 -> 3). Next: implement in `src/hit_finder.py`, staging.
+
+## 2026-12-05 — Top-10 check 4: free pose model + ball rule vs YOLO + ball rule - PASS (51 vs 53 whole points)
+
+Pre-registration: scratch `warmup-fresh/top10free/PREREGISTERED.md` (before the run). Both arms with the ball rule of fix/hit-finder-ball-near (applied in the test script; its YOLO arm reproduces check 3's B exactly on 2 parts). Y = YOLOv8n-pose + hit_finder_v0; F = YOLOX-m/s + RTMPose-s + hit_finder_v1. Check 3's 6 play hours, production-shaped clips (start - 3 s), 106 blind clips (14 shared), operator labels; failed serve alone = not a point.
+
+| | whole point | 2+ points | not a point |
+|---|---|---|---|
+| Y (YOLO + rule) | 53 | 2 | 5 |
+| F (free + rule) | 51 | 4 | 5 |
+
+Bar W_F >= W_Y - 3 (51 >= 50) and N_F <= N_Y + 3 (5 <= 8): **PASS**. By session whole points Y / F: 7/8, 10/10, 10/9, 10/10, 6/5, 10/9. First pass for the Apache-2.0 pose path; the rule removed the gluing that failed check 2 (free glued 7 -> 4 of 60). Caveat: these 6 hours were already used once (check 3, testing the rule on YOLO); a confirmation on fresh recordings is still needed before production.
+
+Warm-up follow-up (post hoc, operator: treat every "not a point" here as a warm-up): the early-session down-weight (score x 0.7 at 0 min rising to x1 at 25 min, `warmup-fresh/sim/`) would remove the 5 early ones (11-29 18:01 hour, 3-5 min in) from both arms' top 10s, but not the 4-5 at 27-31 min in the 11-22 11:01 hour (past its 25 min window). Replacement clips are unlabelled.
