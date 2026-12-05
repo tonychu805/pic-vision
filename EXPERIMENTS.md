@@ -6879,3 +6879,31 @@ Today's pipelines, all 78 points:
 Pre-planned rule search (dev s0-s2, one test on s3-s4): drop accepted hits with ball_near < 6, end pad +1 s. Dev: YOLO glued 3 -> 0 with no extra cuts. Test: YOLO glued 2 -> 0, end 75th pct 5.5 -> 4.2 s, but cut/missed 12 -> 15 (limit +1); free glued 6 -> 0, cut/missed 7 -> 13. **Does not pass the plan's bar on test.** CROSS_GAP 4-5 s and "needs a crossing" did not help.
 
 Post hoc (seen after the test, not a verdict): adding a 1.5 s earlier start fixes most missed serves. YOLO with ball_near >= 6, start -1.5 s, end +1 s on all 78 points: glued 5 -> 1, serve cut 25 -> 12, end 75th pct 3.9 -> 2.8 s, but no clip 5 -> 9. Free: glued 12 -> 3, serve cut 13 -> 7, no clip 0 -> 3. Next: a fresh blind top-10 check on unused play hours before any staging.
+
+## 2026-12-05 — Serve detector v0 (exploratory): 64% of serves at 81% precision - misses its bar
+
+Plan: scratch `warmup-fresh/serve/PLAN.md` (before building; one amendment after v0, stated there). Operator wants a serve finder first.
+Finding that motivated it: on the 86 operator-marked serves, production's swing picker has a candidate at 62 and accepts 46 as hits; serve set-ups fire on 12. A net crossing follows 85/86 serves within 2.3 s.
+
+Detector: one row per net crossing inside the marked clips (1,287 crossings, 84 serve crossings), features from crossings, YOLO poses (positions at both baselines, stillness, server wrist motion), production hits and the ball track; HistGradientBoosting, leave-one-session-out (out-of-fold).
+
+| | serves found | precision |
+|---|---|---|
+| v0 (after 2 feature bugs fixed + label window -0.6 s) | 73% | 73% |
+| + server motion, players resetting, ball near server | 64% | 80% |
+| + time since last real hit | 64% | 81% |
+| "quiet >= 2.5 s before the crossing" | 70% | 39% |
+| production: deep accepted hit before the crossing | 43% | 8% |
+
+Bar 80/80: **missed**. Learning curve flat after 2-3 sessions (average precision 0.69-0.71), so features, not label count, limit it. Missed serves mostly follow a crossing 0.1-2.4 s earlier (ball tapped back to the server). Serve time error when found: median 0.37 s.
+
+In the rally builder (exploratory, all 78 timed points, YOLO + v0; detected serves split chains and set the start):
+
+| | glued | serve cut | end cut | no clip | end late 75th pct |
+|---|---|---|---|---|---|
+| today | 5 | 25 | 10 | 5 | 3.9 s |
+| check 3 B (ball >= 6, start -1.5, end +1) | 1 | 12 | 8 | 9 | 2.8 s |
+| detector p >= 0.5 alone | 6 | 15 | 10 | 6 | 3.9 s |
+| detector p >= 0.5 + B | 2 | 7 | 9 | 10 | 2.8 s |
+
+The detector adds 5 fewer serve cuts on top of B, not enough to build on yet; the ball rule's cost (no clip 5 -> 9-10) is the main risk, which check 3 measures.
