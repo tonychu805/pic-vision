@@ -6861,3 +6861,21 @@ Bar: W_free >= W_yolo - 3 (44 < 46, missed); N_free <= N_yolo + 3 (9 <= 11, met)
 Where the gap is: free's top 10s have as many clips with a point in them (whole + 2+: 51 vs 52) but more clips holding two points glued together (7 vs 3; 4 of the 5 multi clips only one model picked are free's). Glued clips are longer (median 26.7 s vs 16.5 s for whole points). So free's loss in the top 10 is mainly that v1 ends rallies late or bridges the dead time between points, not that it misses points. Operator note while labelling: "some ended too late (maybe during dead time people throw ball or air-swing)" (both models; not counted per clip).
 
 Not-a-point is close (9 vs 8), so the coaching-hour excess of check 1 does not carry to play hours.
+
+## 2026-12-05 — Point timing: where top-10 clips start and end vs the real point (operator marks)
+
+Why: top-10 check 2 failed the free model mainly on glued points, and the operator saw clips ending "too late (dead-time throws / air-swings)". Plan written before reading any mark: scratch `warmup-fresh/top10play/timing/PLAN.md`. Operator marked serve contact (S) and point over (E) on all 81 whole/glued clips of check 2, padded 3 s each side, blind (78 complete points in 38 parts). Rallies rebuilt offline from cached poses (`poses/`, verified to reproduce the run exactly). Scripts `timing/truth.py`, `sweep2.py`, `rules2.py`, `../chains.py`, `../dump.py`.
+
+Today's pipelines, all 78 points:
+
+| | glued to another point | clip starts after the serve | clip ends before the point is over | no clip | end after point over: median / 75th pct |
+|---|---|---|---|---|---|
+| YOLO + v0 (production) | 5 | **25** | 10 | 5 | 1.7 s / 3.9 s |
+| free + v1 | 12 | 13 | 10 | 0 | 2.4 s / 5.5 s |
+
+- Production starts after the serve on 32% of points (most by 0.5-3.6 s): a bigger flaw than the late ending.
+- Cause of glued points and long tails, seen in the hit chains: swings accepted with p 0.8-0.99 while the ball is barely tracked (ball_near 2-4 detections in +-0.5 s; real hits 10-30) between points, i.e. air-swings and walking. Each keeps the chain alive (gap 3 s), and dead-time tap-backs over the net keep the 6 s no-crossing split from firing (between-point crossing gaps were 3.7-4.9 s).
+
+Pre-planned rule search (dev s0-s2, one test on s3-s4): drop accepted hits with ball_near < 6, end pad +1 s. Dev: YOLO glued 3 -> 0 with no extra cuts. Test: YOLO glued 2 -> 0, end 75th pct 5.5 -> 4.2 s, but cut/missed 12 -> 15 (limit +1); free glued 6 -> 0, cut/missed 7 -> 13. **Does not pass the plan's bar on test.** CROSS_GAP 4-5 s and "needs a crossing" did not help.
+
+Post hoc (seen after the test, not a verdict): adding a 1.5 s earlier start fixes most missed serves. YOLO with ball_near >= 6, start -1.5 s, end +1 s on all 78 points: glued 5 -> 1, serve cut 25 -> 12, end 75th pct 3.9 -> 2.8 s, but no clip 5 -> 9. Free: glued 12 -> 3, serve cut 13 -> 7, no clip 0 -> 3. Next: a fresh blind top-10 check on unused play hours before any staging.
