@@ -23,8 +23,9 @@ export const LEASE_MS = 90_000;
 const TICK_MS = 1_000;
 // A viewer joining a camera that has been recording for hours starts near now, not at the oldest piece on disk.
 const FIRST_PIECES = 3;
-// The playlist the viewer reads lists this many of the newest pieces.
-const PLAYLIST_PIECES = 6;
+// The playlist the viewer reads lists this many of the newest pieces: 20 s, so the console's player can sit a
+// cushion behind the newest one (LiveViewModal.tsx) and still have pieces in front of it.
+export const PLAYLIST_PIECES = 10;
 const RESTART_DELAY_MS = 3_000;
 // Some cameras free a connection slot a moment after the client closes it.
 const RELEASE_SETTLE_MS = 500;
@@ -149,17 +150,20 @@ async function sendNewPieces(s) {
     method: "POST",
     body: { cameraId: s.camera.id, names: [...fresh.map((p) => p.name), LIVE_PLAYLIST] },
   });
+  // The playlist goes up after every piece, not once per batch: a viewer that only learned of new pieces three at a
+  // time ran dry between batches, froze, and jumped back to replay what it had just shown (2026-12-06, PGC).
   for (const piece of fresh) {
     s.sent.add(piece.name);
     const file = path.join(dir, piece.name);
     if (!existsSync(file) || !urls?.[piece.name]) continue; // already rolled off disk
     await uploadFile(urls[piece.name], file);
     s.window = nextWindow(s, piece);
+    if (urls?.[LIVE_PLAYLIST]) {
+      const out = path.join(dir, UPLOAD_PLAYLIST);
+      writeFileSync(out, viewerPlaylist(s.window, s.discontinuities));
+      await uploadFile(urls[LIVE_PLAYLIST], out);
+    }
   }
-  if (!urls?.[LIVE_PLAYLIST] || !s.window.length) return;
-  const out = path.join(dir, UPLOAD_PLAYLIST);
-  writeFileSync(out, viewerPlaylist(s.window, s.discontinuities));
-  await uploadFile(urls[LIVE_PLAYLIST], out);
   if (s.sent.size > 200) s.sent = new Set([...s.sent].slice(-100));
 }
 
