@@ -27,6 +27,7 @@ import { logEvent, msg } from "./activityLog.js";
 import { followVenueLanguage, tm } from "./language.js";
 import { encryptField, decryptField } from "./secureField.js";
 import { isCommandChannelLive } from "./commandChannel.js";
+import { ackStreamEvents, pendingStreamEvents } from "./streamHealth.js";
 import { withDeadline } from "./deadline.js";
 import { agentBuildInfo } from "./version.js";
 import { rememberedResult, rememberResult } from "./commandMemory.js";
@@ -672,6 +673,7 @@ export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
   if (!connection) return;
 
   const cameras = await cameraStatuses();
+  const streamEvents = pendingStreamEvents();
   try {
     const res = await fetch(`${connection.consoleUrl}/api/agents/heartbeat`, {
       signal: AbortSignal.timeout(timeoutMs),
@@ -690,6 +692,8 @@ export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
         // for a machine to start (2026-10-27).
         partMinutes: getAutoSplitMinutes(),
         ownerSignedIn: ownerSignedIn(),
+        // Recording streams lost and back since the last accepted heartbeat (streamHealth.js).
+        streamEvents,
       }),
     });
     if (!res.ok) {
@@ -713,6 +717,7 @@ export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
     consecutiveRejections = 0;
     if (lastAttemptOk === false) logEvent("cloud_connected", msg("log.cloudReconnected"));
     lastAttemptOk = true;
+    ackStreamEvents(streamEvents.map((e) => e.id));
     lastHeartbeatAt = new Date().toISOString();
     // Keeps a Settings-page rename on the console reaching this already-
     // paired agent within one heartbeat cycle, instead of only ever

@@ -17,6 +17,7 @@ import {
   registerWithCode,
   getCloudConnection,
   reportOwnerSignedIn,
+  sendHeartbeat as sendHeartbeatNow,
   stopHeartbeatLoop,
   sendHeartbeat,
   getHeartbeatState,
@@ -535,4 +536,28 @@ test("each heartbeat tells the console whether the venue's account is signed in 
   disconnectCloud();
   reportOwnerSignedIn(() => null);
   assert.deepEqual(bodies.slice(-2).map((b) => b.ownerSignedIn), [false, true]);
+});
+
+test("lost and resumed streams ride the next heartbeat, and are dropped only once the console accepts it", async () => {
+  const { reportStreamEvent, pendingStreamEvents, ackStreamEvents } = await import("./streamHealth.js");
+  ackStreamEvents(pendingStreamEvents().map((e) => e.id));
+  const bodies = [];
+  let status = 500;
+  await withServer((req, res, body) => {
+    if (req.url === "/api/agents/heartbeat") bodies.push(JSON.parse(body));
+    res.writeHead(req.url === "/api/agents/heartbeat" ? status : 200, { "content-type": "application/json" });
+    res.end(JSON.stringify(req.url === "/api/agents/heartbeat" ? { cameras: [] } : { agentId: "a", apiToken: "t", brandName: "V" }));
+  }, async (url) => {
+    await registerWithCode("ABCDEFGH", url);
+    stopHeartbeatLoop();
+    reportStreamEvent({ cameraId: "cam", slot: "sub", kind: "lost", reason: "Connection refused" });
+    await sendHeartbeat();
+    assert.equal(pendingStreamEvents().length, 1, "a rejected heartbeat keeps them");
+    status = 200;
+    await sendHeartbeat();
+  });
+  disconnectCloud();
+  const carrying = bodies.filter((b) => b.streamEvents.some((e) => e.reason === "Connection refused"));
+  assert.ok(carrying.length >= 2, "sent again after the rejected heartbeat");
+  assert.equal(pendingStreamEvents().length, 0, "accepted: gone");
 });
