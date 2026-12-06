@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { cleanIpcError } from "../lib/ipcError.js";
+import { useEffect, useState } from "react";
+import { cleanIpcError, describeCodeError } from "../lib/ipcError.js";
 import { useI18n } from "../i18n.jsx";
 // Same logo Sidebar.jsx already uses -- pic-vision-cloud-console/app/sign-in
 // uses this identical file at public/pic-vision-logo-white.png, so both
@@ -36,12 +36,40 @@ const CONSOLE_SIGN_UP_URL = "https://console.picvisionai.com/sign-in";
 // renderer reload, to take effect.
 const AUTH_API_MISSING = typeof window !== "undefined" && typeof window.authAPI?.signIn !== "function";
 
-export default function SignInPage({ onSignedIn }) {
+// `onCodeConnected`: deployment staff connect this PC to a venue with a setup
+// code from /ops instead of the owner's password (2026-12-04). `onBack`: shown
+// when a PC already connected that way opened this page to sign in as the owner.
+export default function SignInPage({ onSignedIn, onCodeConnected, onBack }) {
   const { t } = useI18n();
+  const [mode, setMode] = useState("account");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [pcName, setPcName] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    window.cloudAPI?.getAgentName?.().then((n) => setPcName((cur) => cur || n || "")).catch(() => {});
+  }, []);
+
+  const switchMode = (next) => {
+    setMode(next);
+    setError("");
+  };
+
+  const submitCode = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError("");
+    try {
+      await window.cloudAPI.registerWithCode(code.trim(), pcName.trim());
+      onCodeConnected();
+    } catch (err) {
+      setError(describeCodeError(err, t));
+      setSubmitting(false);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -95,12 +123,41 @@ export default function SignInPage({ onSignedIn }) {
           <div style={{ fontSize: "var(--fs-fine)", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-accent-300)", marginBottom: 8 }}>
             {t("signin.eyebrow")}
           </div>
-          <h2 style={{ fontFamily: "var(--font-heading)", fontWeight: 500, fontSize: 24, margin: "0 0 6px" }}>{t("signin.title")}</h2>
+          <h2 style={{ fontFamily: "var(--font-heading)", fontWeight: 500, fontSize: 24, margin: "0 0 6px" }}>{t(mode === "code" ? "signin.codeTitle" : "signin.title")}</h2>
           <p className="text-muted" style={{ fontSize: "var(--fs-strong)", margin: "0 0 24px" }}>
-            {t("signin.sub")}
+            {t(mode === "code" ? "signin.codeSub" : "signin.sub")}
           </p>
 
-          {AUTH_API_MISSING ? (
+          {mode === "code" ? (
+            <form onSubmit={submitCode}>
+              <div className="field" style={{ marginBottom: 14 }}>
+                <label>{t("signin.code")}</label>
+                <input
+                  className="input"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  placeholder={t("signin.codePlaceholder")}
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={12}
+                  autoFocus
+                  required
+                  style={{ fontFamily: "var(--font-mono, monospace)", letterSpacing: "0.12em" }}
+                />
+              </div>
+              <div className="field" style={{ marginBottom: 18 }}>
+                <label>{t("signin.pcName")}</label>
+                <input className="input" value={pcName} onChange={(e) => setPcName(e.target.value)} maxLength={60} />
+              </div>
+              {error && <p className="text-muted" style={{ fontSize: "var(--fs-body)", marginBottom: 14 }}>{error}</p>}
+              <button type="submit" className="btn btn-primary" disabled={submitting || code.replace(/[\s-]/g, "").length !== 8} style={{ width: "100%", marginBottom: 8 }}>
+                {submitting ? t("signin.codeSubmitting") : t("signin.codeSubmit")}
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => switchMode("account")} style={{ width: "100%" }}>
+                {t("signin.codeBack")}
+              </button>
+            </form>
+          ) : AUTH_API_MISSING ? (
             <p style={{ fontSize: "var(--fs-body)", color: "var(--color-danger)" }}>
               {t("signin.notLoaded")}
             </p>
@@ -162,6 +219,18 @@ export default function SignInPage({ onSignedIn }) {
             </form>
           )}
 
+          {mode === "account" && !onBack && typeof window.cloudAPI?.registerWithCode === "function" && (
+            <p style={{ fontSize: "var(--fs-fine)", marginTop: 16 }}>
+              <a href="#" onClick={(e) => { e.preventDefault(); switchMode("code"); }} style={{ color: "var(--color-accent-300)" }}>
+                {t("signin.codeLink")}
+              </a>
+            </p>
+          )}
+          {onBack && (
+            <button type="button" className="btn btn-ghost" onClick={onBack} style={{ marginTop: 12 }}>
+              {t("signin.ownerBack")}
+            </button>
+          )}
           <p className="text-muted" style={{ fontSize: "var(--fs-fine)", marginTop: 20 }}>
             {t("signin.noAccount")}{" "}
             {/* A real link now (2026-09-29); it was plain text. */}

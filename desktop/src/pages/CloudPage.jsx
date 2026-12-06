@@ -58,25 +58,30 @@ function DetailRow({ label, value, mono, hint, children }) {
   );
 }
 
-// Version, and a manual check for a newer one.
-//
-// Manual on purpose: the venue builds aren't signed by Apple, and
-// automatic updating needs a signature, so the honest thing is to say
-// what's available and let the operator install it. It sits in Details
-// because that's the "about this install" block -- and because the first
-// thing a support conversation needs is which version they're on.
+// Version, a check for a newer one, and updating in the app (2026-12-05):
+// download here, check it, then restart into the new version (electron/updater.js).
+// The browser is only the fallback, for a file the app can't install itself.
 function UpdateRow() {
   const { t } = useI18n();
   const [version, setVersion] = useState("");
   const [result, setResult] = useState(null);
   const [checking, setChecking] = useState(false);
+  const [update, setUpdate] = useState(null);
+  const [problem, setProblem] = useState("");
 
   useEffect(() => {
     window.updatesAPI?.check?.().then((r) => {
       setVersion(r.current);
       setResult(r);
     }).catch(() => {});
+    window.updatesAPI?.state?.().then(setUpdate).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (update?.phase !== "downloading") return undefined;
+    const id = setInterval(() => window.updatesAPI.state().then(setUpdate).catch(() => {}), 1000);
+    return () => clearInterval(id);
+  }, [update?.phase]);
 
   const check = async () => {
     setChecking(true);
@@ -90,39 +95,81 @@ function UpdateRow() {
     setChecking(false);
   };
 
-  const hint =
+  const download = async () => {
+    setProblem("");
+    try {
+      setUpdate(await window.updatesAPI.download());
+    } catch {
+      setUpdate({ phase: "failed" });
+    }
+  };
+
+  const install = async () => {
+    setProblem("");
+    try {
+      const r = await window.updatesAPI.install();
+      if (r?.opened) setProblem(t("cloud.updateOpened"));
+    } catch (err) {
+      setProblem(String(err?.message ?? "").includes("recording") ? t("cloud.updateBlockedRecording") : t("cloud.updateFailed"));
+      window.updatesAPI.state().then(setUpdate).catch(() => {});
+    }
+  };
+
+  const inApp = typeof window.updatesAPI?.download === "function";
+  const phase = update?.phase ?? "idle";
+  const pct = update?.total ? Math.floor((update.received / update.total) * 100) : 0;
+  const link = { fontSize: "var(--fs-fine)", padding: 0, color: "var(--color-accent)" };
+  const browserLink = (
+    <button type="button" className="btn btn-ghost" style={link} onClick={() => window.systemAPI?.openExternal?.(result.downloadUrl)}>
+      {t("cloud.updateBrowser")}<i className="ph ph-arrow-square-out" style={{ fontSize: 12 }} />
+    </button>
+  );
+
+  let hint =
     result?.status === "outdated" ? t("cloud.updateAvailable", { latest: result.latest })
     : result?.status === "current" ? t("cloud.updateCurrent")
     : result?.status === "unknown" ? t("cloud.updateUnknown")
     : undefined;
+  if (phase === "ready" && update?.blocker === "recording") hint = t("cloud.updateBlockedRecording");
+  if (problem) hint = problem;
+
+  let action;
+  if (result?.status !== "outdated") {
+    action = (
+      <button type="button" className="btn btn-ghost" style={{ fontSize: "var(--fs-fine)", padding: 0 }} onClick={check} disabled={checking}>
+        {checking ? t("cloud.checkingUpdates") : t("cloud.checkUpdates")}
+      </button>
+    );
+  } else if (!inApp) {
+    action = browserLink;
+  } else if (phase === "downloading") {
+    action = <span style={{ fontSize: "var(--fs-fine)", color: "var(--text-3)" }}>{t("cloud.updateDownloading", { pct })}</span>;
+  } else if (phase === "ready") {
+    action = (
+      <button type="button" className="btn btn-primary" style={{ fontSize: "var(--fs-fine)", padding: "4px 10px" }} onClick={install} disabled={update?.blocker === "recording"}>
+        {t("cloud.updateInstall", { latest: update.version })}
+      </button>
+    );
+  } else if (phase === "failed") {
+    action = (
+      <span style={{ display: "inline-flex", gap: 10, alignItems: "center" }}>
+        <button type="button" className="btn btn-ghost" style={link} onClick={download}>{t("cloud.updateRetry")}</button>
+        {browserLink}
+      </span>
+    );
+  } else {
+    action = <button type="button" className="btn btn-ghost" style={link} onClick={download}>{t("cloud.updateDownload")}</button>;
+  }
+  if (phase === "failed" && !problem) hint = t("cloud.updateFailed");
 
   return (
     <DetailRow label={t("cloud.version")} value={version || "…"} mono hint={hint}>
-      {result?.status === "outdated" ? (
-        <button
-          type="button"
-          className="btn btn-ghost"
-          style={{ fontSize: "var(--fs-fine)", padding: 0, color: "var(--color-accent)" }}
-          onClick={() => window.systemAPI?.openExternal?.(result.downloadUrl)}
-        >
-          {t("cloud.download")}<i className="ph ph-arrow-square-out" style={{ fontSize: 12 }} />
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="btn btn-ghost"
-          style={{ fontSize: "var(--fs-fine)", padding: 0 }}
-          onClick={check}
-          disabled={checking}
-        >
-          {checking ? t("cloud.checkingUpdates") : t("cloud.checkUpdates")}
-        </button>
-      )}
+      {action}
     </DetailRow>
   );
 }
 
-export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, onConnectionChanged }) {
+export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, onConnectionChanged, deviceOnly, onSignInAsOwner, onDisconnected }) {
   const { t, lang } = useI18n();
   const [connection, setConnection] = useState(undefined); // undefined = loading
   const [registering, setRegistering] = useState(false);
@@ -216,6 +263,7 @@ export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, o
       await window.cloudAPI.disconnect();
       setConnection(null);
       onConnectionChanged?.();
+      onDisconnected?.();
     } catch (err) {
       setError(cleanIpcError(err, t));
     }
@@ -282,6 +330,15 @@ export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, o
                 {t("cloud.signedInAs", { email: session.user.email })}
               </p>
             )}
+            {deviceOnly ? (
+              <>
+                <p style={{ fontSize: "var(--fs-body)", color: "var(--text-3)", margin: "6px 0 0" }}>{t("cloud.byCode")}</p>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+                  <button type="button" className="btn btn-primary" onClick={onSignInAsOwner}>{t("cloud.signInOwner")}</button>
+                  <span style={{ fontSize: "var(--fs-fine)", color: "var(--text-4)", lineHeight: 1.45 }}>{t("cloud.signInOwnerWhy")}</span>
+                </div>
+              </>
+            ) : (
             <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
               <button type="button" className="btn btn-secondary" onClick={signOut} disabled={signingOut}>
                 {signingOut ? t("cloud.signingOut") : t("cloud.signOut")}
@@ -292,6 +349,7 @@ export default function CloudPage({ session, onSignedOut, connectionEpoch = 0, o
                 {connection.removed ? t("cloud.keepsRecording") : t("cloud.keepsRecordingReporting")}
               </span>
             </div>
+            )}
           </>
         ) : (
           <>

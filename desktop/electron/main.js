@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from "electron";
 import { cameraWebPageUrl } from "./cameraWebPage.js";
 import path from "node:path";
+import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { discoverCameras } from "./cameras/discovery.js";
 import { sweepNetwork } from "./cameras/networkSweep.js";
@@ -30,10 +31,11 @@ import { probeSsdp, describeSsdpHosts, declaresCamera } from "./cameras/ssdp.js"
 import { identitiesForIps } from "./cameras/vendorLookup.js";
 import { explainEmptyScan } from "./cameras/networkPresence.js";
 import { secureStoreFiles } from "./storeFiles.js";
-import { stopAllRecordings, recordingStatus, listRecordings, discardAllSnapshots, isRecording, activeOutDir, uploadDirFor } from "./capture.js";
+import { stopAllRecordings, recordingStatus, listRecordings, discardAllSnapshots, isRecording, anyRecording, activeOutDir, uploadDirFor } from "./capture.js";
+import { downloadUpdate, installBlocker, installPlan, pickInstaller, readyFileExists, updaterState } from "./updater.js";
 import { ensureLocalProxySegments } from "./localProxy.js";
 import { runCloudJob, pipelineStatus, pipelineStatusForRecording, cancelCloudJob } from "./pipeline.js";
-import { DEFAULT_CONSOLE_URL, disconnectCloud, getCloudConnection, startHeartbeatLoop, whenDatabaseMoves, getAgentName, setAgentName, getOtherAgentNames, getOrCreateDeviceId, getCalibrationState, calibrationKnown, processCommandsNow, getHeartbeatState, autoSplitTick, autoSplitSendNow, bookingEndTick, recoverRecordingsAfterRestart } from "./cloud.js";
+import { DEFAULT_CONSOLE_URL, registerWithCode, reportOwnerSignedIn, disconnectCloud, getCloudConnection, startHeartbeatLoop, whenDatabaseMoves, getAgentName, setAgentName, getOtherAgentNames, getOrCreateDeviceId, getCalibrationState, calibrationKnown, processCommandsNow, getHeartbeatState, autoSplitTick, autoSplitSendNow, bookingEndTick, recoverRecordingsAfterRestart } from "./cloud.js";
 import { getAutoSplitMinutes, setAutoSplitMinutes, partSessionId } from "./autoSplit.js";
 import { applyPowerSettings, getPowerSettings, setKeepAwake, setOpenAtLogin } from "./power.js";
 import { signIn, signOut, getSession, getBrand, registerDevice, registrationStatus, resolveRegistrationForSession, currentAccessToken, expireAccessToken } from "./auth.js";
@@ -42,6 +44,7 @@ import { startCommandChannel, stopCommandChannel } from "./commandChannel.js";
 import { retentionSweep, retentionSummary } from "./recordingRetention.js";
 import { capture, shutdownAnalytics, isFeatureEnabled } from "./analytics.js";
 import { startLiveView, stopLiveView } from "./liveview.js";
+import { stopAllConsoleLiveViews } from "./liveStream.js";
 import { getEvents, clearEvents, logEvent, msg } from "./activityLog.js";
 import { runChecks } from "./diagnostics.js";
 import { runBandwidthTest, bandwidthStatus } from "./bandwidth.js";
@@ -340,6 +343,33 @@ function registerCameraHandlers() {
   // rather than at GitHub directly so the download location can move later
   // without stranding copies already installed -- see that route's own
   // comment.
+  // Downloading and installing an update in the app (updater.js, 2026-12-05).
+  // Nothing comes from the renderer: main reads the feed itself, so only the
+  // installer the console names, with its checksum, is ever fetched or run.
+  const updatesDir = path.join(app.getPath("userData"), "updates");
+  ipcMain.handle("updates:download", async () => {
+    const res = await fetch(UPDATE_FEED_URL, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const installer = pickInstaller(await res.json(), process.platform);
+    if (!installer) throw new Error("noInstaller");
+    if (!installer.sha256) throw new Error("noChecksum");
+    downloadUpdate(installer, updatesDir).catch((err) => console.error(`[updates] download failed: ${err.message}`));
+    return updaterState();
+  });
+  ipcMain.handle("updates:state", async () => ({ ...updaterState(), blocker: installBlocker({ recording: anyRecording() }) }));
+  ipcMain.handle("updates:install", async () => {
+    if (!readyFileExists()) throw new Error("notReady");
+    if (installBlocker({ recording: anyRecording() })) throw new Error("recording");
+    const { file } = updaterState();
+    const plan = installPlan({ platform: process.platform, file, exePath: app.getPath("exe"), pid: process.pid, scriptDir: updatesDir });
+    if (plan.kind === "open") {
+      await shell.openPath(plan.file);
+      return { opened: true };
+    }
+    spawn(plan.command, plan.args, { detached: true, stdio: "ignore" }).unref();
+    app.quit();
+    return { installing: true };
+  });
   ipcMain.handle("updates:check", async () => {
     const current = app.getVersion();
     try {
@@ -483,6 +513,15 @@ function registerCloudHandlers() {
     // be rebound to it -- a subscription filtered on the old id would go
     // quiet without ever erroring.
     await syncCommandChannel();
+    return connection;
+  });
+  // A setup code from /ops instead of the owner's sign-in (2026-12-04). Two
+  // strings typed on the sign-in page; the PC name is saved first so the
+  // console shows it from the first heartbeat. The device key stays in main.
+  ipcMain.handle("cloud:registerWithCode", async (_event, code, name) => {
+    if (String(name ?? "").trim()) setAgentName(name);
+    const { apiToken: _apiToken, ...connection } = await registerWithCode(code);
+    await syncCommandChannel().catch(() => {});
     return connection;
   });
   ipcMain.handle("cloud:status", async () => {
@@ -718,6 +757,7 @@ app.whenReady().then(() => {
   registerPipelineHandlers();
   registerCloudHandlers();
   registerAuthHandlers();
+  reportOwnerSignedIn(() => Boolean(getSession()));
   registerAnalyticsHandlers();
   registerActivityLogHandlers();
   registerDiagnosticsHandlers();
@@ -823,6 +863,8 @@ app.on("window-all-closed", () => {
 app.on("before-quit", async (e) => {
   e.preventDefault();
   destroyTray();
+  // Before the recordings: a recording stopping restarts a watched camera's live-only ffmpeg.
+  await stopAllConsoleLiveViews();
   await stopAllRecordings();
   await stopLiveView(); // no-op if no live-view popup was open
   // A calibration snapshot left over from a modal closed mid-flow

@@ -18,6 +18,7 @@ import { ensureLocalProxySegments } from "./localProxy.js";
 import { getAutoSplitMinutes, makeDueParts, unsentParts, partSessionId, serialized, writeSessionMeta, readSessionMeta, stopTargets, startMatchesCurrent, listParts, SEGMENT_RE, SEGMENT_MINUTES, sessionEndReport, recentFinishedRecordings, RESEND_EVERY_MS } from "./autoSplit.js";
 import { processPendingHighResFetches } from "./highResFetch.js";
 import { grabAndUploadSnapshot } from "./calibration.js";
+import { startConsoleLiveView, stopConsoleLiveView } from "./liveStream.js";
 import { basename, join } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
 import { bookingEndsAt, startArrivedTooLate, noteBookingRecording, listBookingRecordings, findBookingRecording, updateBookingRecording, forgetBookingRecording, bookingsToFinish, sendDue, planAfterRestart } from "./bookingRecordings.js";
@@ -26,6 +27,7 @@ import { logEvent, msg } from "./activityLog.js";
 import { followVenueLanguage, tm } from "./language.js";
 import { encryptField, decryptField } from "./secureField.js";
 import { isCommandChannelLive } from "./commandChannel.js";
+import { ackStreamEvents, pendingStreamEvents } from "./streamHealth.js";
 import { withDeadline } from "./deadline.js";
 import { agentBuildInfo } from "./version.js";
 import { rememberedResult, rememberResult } from "./commandMemory.js";
@@ -123,6 +125,8 @@ export function shouldSweepCommands(channelLive, msSinceLastSweep) {
 }
 
 let heartbeatTimer = null;
+let fallbackPollTimer = null;
+export const FALLBACK_COMMAND_POLL_MS = 5_000;
 
 // Registration is started automatically after sign-in and, if that first
 // attempt has not completed when the Cloud console page opens, an operator
@@ -464,6 +468,16 @@ export async function registerAgentOnce(accessToken, userId, consoleUrl, timeout
     throw new Error(res.status >= 500 ? "server" : "auth");
   }
 
+  return saveRegistration(body, consoleUrl, userId);
+}
+
+/**
+ * The console said yes: keep the device key and start reporting. Shared by
+ * the owner's sign-in (registerAgentOnce) and a setup code (registerWithCode).
+ * `userId` is null for a code -- nobody signed in. The owner signing in later
+ * is then accepted as the same venue (auth.js registrationState's "adopt").
+ */
+function saveRegistration(body, consoleUrl, userId) {
   store.delete("disconnectedByUser"); // a deliberate reconnection
   followVenueLanguage(body.brandLanguage);
   const connection = {
@@ -480,6 +494,8 @@ export async function registerAgentOnce(accessToken, userId, consoleUrl, timeout
     // other brand>" and, worse, kept heartbeating and would have filed
     // every camera and reel under it (2026-09-09, ADR-094).
     userId,
+    // How it joined: "code" lets the app open with nobody signed in (App.jsx).
+    via: userId ? "signIn" : "code",
     connectedAt: new Date().toISOString(),
   };
   saveConnection(connection);
@@ -491,6 +507,31 @@ export async function registerAgentOnce(accessToken, userId, consoleUrl, timeout
   logEvent("cloud_connected", msg("log.cloudConnected", { brand: body.brandName }));
   startHeartbeatLoop();
   return connection;
+}
+
+// A setup code from /ops (2026-12-04): deployment staff connect this PC to a
+// venue without the owner's password. Same sentinels as registerAgentOnce for
+// the renderer to word (src/lib/ipcError.js), plus "code" (wrong, used or
+// expired) and "tooMany" (too many wrong codes from this address for now).
+export async function registerWithCode(code, consoleUrl = DEFAULT_CONSOLE_URL, timeoutMs = REGISTER_TIMEOUT_MS) {
+  let res;
+  try {
+    res = await fetch(`${consoleUrl}/api/agents/register-with-code`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: String(code ?? ""), deviceId: getOrCreateDeviceId(), agentName: getAgentName(), previousApiToken: getCloudConnection()?.apiToken ?? undefined }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    logEvent("cloud_register_failed", msg("log.registerUnreachable"), `${consoleUrl}: ${err.message}`);
+    throw new Error("network");
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    logEvent("cloud_register_failed", msg("log.registerFailed"), `HTTP ${res.status}: ${body.error || "(no error body)"}`);
+    throw new Error(res.status === 429 ? "tooMany" : res.status >= 500 ? "server" : "code");
+  }
+  return saveRegistration(body, consoleUrl, null);
 }
 
 /**
@@ -619,11 +660,20 @@ async function cameraStatuses() {
   });
 }
 
+// Whether the venue's account is signed in on this PC, for /ops (2026-12-05):
+// a PC set up with a code may have nobody signed in. main.js supplies it
+// (auth.js imports this module, so it can't be imported back here).
+let ownerSignedIn = () => null;
+export function reportOwnerSignedIn(fn) {
+  ownerSignedIn = fn;
+}
+
 export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
   const connection = getCloudConnection();
   if (!connection) return;
 
   const cameras = await cameraStatuses();
+  const streamEvents = pendingStreamEvents();
   try {
     const res = await fetch(`${connection.consoleUrl}/api/agents/heartbeat`, {
       signal: AbortSignal.timeout(timeoutMs),
@@ -641,6 +691,9 @@ export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
         // long into a session, minus 3 minutes, so part 1 isn't kept waiting
         // for a machine to start (2026-10-27).
         partMinutes: getAutoSplitMinutes(),
+        ownerSignedIn: ownerSignedIn(),
+        // Recording streams lost and back since the last accepted heartbeat (streamHealth.js).
+        streamEvents,
       }),
     });
     if (!res.ok) {
@@ -664,6 +717,7 @@ export async function sendHeartbeat(timeoutMs = CONSOLE_REQUEST_TIMEOUT_MS) {
     consecutiveRejections = 0;
     if (lastAttemptOk === false) logEvent("cloud_connected", msg("log.cloudReconnected"));
     lastAttemptOk = true;
+    ackStreamEvents(streamEvents.map((e) => e.id));
     lastHeartbeatAt = new Date().toISOString();
     // Keeps a Settings-page rename on the console reaching this already-
     // paired agent within one heartbeat cycle, instead of only ever
@@ -940,6 +994,10 @@ async function runCommand(command) {
   // Console-driven calibration (ADR-080) -- see calibration.js's header
   // for why this replaced ADR-077's "scoped out" call on moving it here.
   if (command.type === "grab_calibration_snapshot") return await grabAndUploadSnapshot(camera);
+  // The console's live view (liveStream.js): start renews a 90-second lease
+  // while its viewer is open; stop is the viewer closing.
+  if (command.type === "start_live_view") return startConsoleLiveView(camera);
+  if (command.type === "stop_live_view") return await stopConsoleLiveView(camera.id);
   // apply_calibration is no longer an agent command (ADR-084): the fit
   // needs OpenCV, so it runs on the operator's job runner instead and the
   // console turns those clicks into a `jobs` row, not a command for us.
@@ -1318,9 +1376,17 @@ export function startHeartbeatLoop() {
   };
   tick();
   heartbeatTimer = setInterval(tick, HEARTBEAT_INTERVAL_MS);
+  // Without the push channel (a PC set up with a code has no owner session to
+  // open it with, or the socket is down) commands are fetched every few
+  // seconds, not once a minute: a booking or live view waits seconds, not a minute.
+  fallbackPollTimer = setInterval(() => {
+    if (!isCommandChannelLive() && !commandsRunning) processCommandsNow().catch(() => {});
+  }, FALLBACK_COMMAND_POLL_MS);
 }
 
 export function stopHeartbeatLoop() {
   if (heartbeatTimer) clearInterval(heartbeatTimer);
   heartbeatTimer = null;
+  if (fallbackPollTimer) clearInterval(fallbackPollTimer);
+  fallbackPollTimer = null;
 }

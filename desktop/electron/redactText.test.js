@@ -56,3 +56,14 @@ test("a password saved in the Log tab by an older version is cleaned at startup"
   assert.equal(saved.get("events")[0].detail, "rtsp://***:***@192.168.2.3:554/1: Connection refused");
   assert.equal(saved.get("events")[0].id, "old");
 });
+
+test("the reason a stream stopped skips ffmpeg's progress lines; with none left, the fallback", () => {
+  const tail = "Input #0, rtsp\r\n[rtsp @ 0x1] method PLAY failed: 503 Service Unavailable\nframe=  359 fps= 30 q=-1.0 size=N/A time=00:00:11.96 bitrate=N/A speed=1.28x\r";
+  assert.equal(lastStderrLine(tail, "x"), "[rtsp @ 0x1] method PLAY failed: 503 Service Unavailable");
+  assert.equal(lastStderrLine("size=N/A time=00:00:11.96 bitrate=N/A speed=1.28x", "ffmpeg exited (code 0)"), "ffmpeg exited (code 0)");
+});
+
+test("a stream the camera ended is reported as such, not as ffmpeg's closing summary", () => {
+  const tail = "frame=  122 fps= 41 q=-1.0 size=N/A time=00:00:04.79 bitrate=N/A speed= 1.6x\r[rtsp @ 0x5c] Failed reading RTSP data: End of file\n    Last message repeated 1 times\n[out#0/tee @ 0x5c] video:1081KiB audio:41KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown\nframe=  131 fps= 40 q=-1.0 Lsize=N/A time=00:00:05.09 bitrate=N/A speed=1.56x\n";
+  assert.equal(lastStderrLine(tail, "x"), "[rtsp @ 0x5c] Failed reading RTSP data: End of file");
+});

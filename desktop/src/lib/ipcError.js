@@ -91,3 +91,17 @@ export function describeRegisterError(err, tr = english) {
   const code = cleanIpcError(err, tr)
   return REGISTER_ERROR_KEYS[code] ? tr(REGISTER_ERROR_KEYS[code]) : code
 }
+
+// A setup code (electron/cloud.js registerWithCode): its own two answers, then
+// the same network/server wording as an owner's sign-in registration.
+const CODE_ERROR_KEYS = {
+  code: 'err.code.code',
+  tooMany: 'err.code.tooMany',
+  network: 'err.register.network',
+  server: 'err.register.server',
+}
+
+export function describeCodeError(err, tr = english) {
+  const code = cleanIpcError(err, tr)
+  return CODE_ERROR_KEYS[code] ? tr(CODE_ERROR_KEYS[code]) : code
+}

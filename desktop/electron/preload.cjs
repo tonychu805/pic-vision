@@ -112,6 +112,7 @@ contextBridge.exposeInMainWorld("pipelineAPI", {
 
 contextBridge.exposeInMainWorld("cloudAPI", {
   register: () => ipcRenderer.invoke("cloud:register"),
+  registerWithCode: (code, name) => ipcRenderer.invoke("cloud:registerWithCode", code, name),
   registrationStatus: () => ipcRenderer.invoke("cloud:registrationStatus"),
   status: () => ipcRenderer.invoke("cloud:status"),
   disconnect: () => ipcRenderer.invoke("cloud:disconnect"),
@@ -130,6 +131,9 @@ contextBridge.exposeInMainWorld("authAPI", {
 
 contextBridge.exposeInMainWorld("updatesAPI", {
   check: () => ipcRenderer.invoke("updates:check"),
+  download: () => ipcRenderer.invoke("updates:download"),
+  state: () => ipcRenderer.invoke("updates:state"),
+  install: () => ipcRenderer.invoke("updates:install"),
 });
 
 contextBridge.exposeInMainWorld("analyticsAPI", {

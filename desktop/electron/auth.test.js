@@ -116,3 +116,9 @@ test("an unexpected status is treated as not-proof", () => {
     assert.equal(sessionIsOver(status), false, `HTTP ${status} is not proof of revocation`);
   }
 });
+
+test("a PC connected with a setup code takes the venue's own sign-in without asking", () => {
+  const byCode = { agentId: "agent-1", brandName: BRAND_A, userId: null, via: "code" };
+  assert.equal(registrationState(byCode, ACCOUNT_A, BRAND_A), "adopt", "same venue: stamped, not moved");
+  assert.equal(registrationState(byCode, ACCOUNT_B, BRAND_B), "mismatch", "another venue's account still has to ask");
+});

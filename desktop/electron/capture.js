@@ -26,6 +26,8 @@ import { assertUsableFrameRate } from "./cameras/frameRate.js";
 import { hasLocalProxy, localProxyDir, prepareLocalProxy } from "./localProxy.js";
 import Store from "electron-store";
 import { lastStderrLine } from "./redactText.js";
+import { canLiveView, commandLineHasDir, liveDirFor, recordingHooks, recordingOutputArgs } from "./liveOutput.js";
+import { checkGrowth, reportStreamEvent, STALL_AFTER_MS } from "./streamHealth.js";
 
 const IS_WINDOWS = process.platform === "win32";
 
@@ -375,6 +377,11 @@ export function isRecording(cameraId) {
   return active.has(cameraId);
 }
 
+/** Any camera recording on this PC: an update never installs then (updater.js). */
+export function anyRecording() {
+  return active.size > 0;
+}
+
 export function recordingStatus(cameraId) {
   const rec = active.get(cameraId);
   return rec ? { recording: true, outDir: rec.main.outDir, startedAt: rec.startedAt } : { recording: false };
@@ -438,17 +445,23 @@ function spawnSegmenter(cameraId, slotName, url, slot, transport = "tcp") {
   // hit while *testing* dual capture standalone, 2026-10-08 -- that was
   // an artifact of the throwaway test script using .mp4; production has
   // always used .mkv, which doesn't have this limitation at all.)
+  // A sub-stream slot with a liveDir also writes the live view's pieces
+  // (liveOutput.js). A folder we can't make never costs the recording: it
+  // just records without them, exactly as before.
+  let liveDir = slot.liveDir ?? null;
+  if (liveDir) {
+    try {
+      mkdirSync(liveDir, { recursive: true });
+    } catch {
+      liveDir = null;
+    }
+  }
   const args = [
     "-rtsp_transport", transport,
     "-timeout", String(STREAM_TIMEOUT_US),
     "-i", url,
     "-use_wallclock_as_timestamps", "1",
-    "-c", "copy",
-    "-f", "segment",
-    "-segment_time", String(SEGMENT_MINUTES * 60),
-    "-segment_start_number", String(start),
-    "-reset_timestamps", "1",
-    path.join(slot.outDir, "session-%03d.mkv"),
+    ...recordingOutputArgs({ outDir: slot.outDir, startNumber: start, segmentSeconds: SEGMENT_MINUTES * 60, liveDir }),
   ];
   const proc = spawn(FFMPEG, args, { stdio: [IS_WINDOWS ? "pipe" : "ignore", "ignore", "pipe"] });
   // An EPIPE here means ffmpeg already exited; nothing is left to stop.
@@ -479,6 +492,7 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, t
   if (attempt === 0) {
     record.interruptions += 1;
     logEvent("recording_interrupted", msg("log.streamLost", { label: cameraLabel, slot: slotName }), reason);
+    reportStreamEvent({ cameraId, slot: slotName, kind: "lost", reason });
   }
   slot.proc = null;
   slot.retryTimer = setTimeout(() => {
@@ -488,6 +502,7 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, t
     const healthy = setTimeout(() => {
       if (slot.proc === proc && !record.stopping) {
         logEvent("recording_resumed", msg("log.streamResumed", { label: cameraLabel, slot: slotName }), slot.outDir);
+        reportStreamEvent({ cameraId, slot: slotName, kind: "resumed" });
       }
     }, RECONNECTED_AFTER_MS);
     const startedAt = Date.now();
@@ -502,12 +517,57 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, t
   }, reconnectDelayMs(attempt));
 }
 
+// A stream that hangs without exiting (no new video, process still alive)
+// never reaches the reconnect above, which only an exit starts: found when
+// 三重館's sub-stream recorded 3 seconds of a 5-minute stretch (2026-12-06).
+// Each running stream's files must keep growing; one that stops for
+// STALL_AFTER_MS is ended, and its own exit handler reconnects it.
+const STALL_CHECK_MS = 10_000;
+
+function slotBytes(dir) {
+  let total = 0;
+  try {
+    for (const f of readdirSync(dir)) if (SEGMENT_RE.test(f)) total += statSync(path.join(dir, f)).size;
+  } catch {
+    return 0;
+  }
+  return total;
+}
+
+function watchForStalls(record, now = Date.now()) {
+  if (record.stopping) return;
+  for (const slot of [record.main, record.sub]) {
+    const proc = slot?.proc;
+    if (!proc || proc.exitCode !== null || proc.signalCode !== null) {
+      if (slot) slot.growth = null;
+      continue;
+    }
+    if (slot.growth?.proc !== proc) slot.growth = { proc, watch: null };
+    const { watch, stalled } = checkGrowth(slot.growth.watch, slotBytes(slot.outDir), now);
+    slot.growth.watch = watch;
+    if (!stalled) continue;
+    slot.stderrTail += `\nNo new video for ${STALL_AFTER_MS / 1000} s: restarting this stream.`;
+    slot.growth = null;
+    // Forcefully: a hung ffmpeg may never act on a polite stop, and its file has stopped growing anyway.
+    proc.kill("SIGKILL");
+  }
+}
+
 // `resumeInto`: carry on in an existing recording's folder rather than
 // start a new one -- after an app restart in the middle of a booking
 // (bookingRecordings.js). Pieces number on from the last one there, the
 // same way a dropped stream reconnects, so it stays one recording, one
 // session, one link.
-export function startRecording(camera, { resumeInto = null } = {}) {
+export function startRecording(camera, options = {}) {
+  if (active.has(camera.id)) throw new Error(tm("main.rec.already"));
+  // A live view running on its own holds one of the camera's connections;
+  // it lets go first (liveStream.js). Nobody watching: no wait, same path as before.
+  const waitForLiveView = recordingHooks.beforeStart(camera.id);
+  if (waitForLiveView) return waitForLiveView.then(() => startRecordingNow(camera, options));
+  return startRecordingNow(camera, options);
+}
+
+function startRecordingNow(camera, { resumeInto = null } = {}) {
   if (active.has(camera.id)) throw new Error(tm("main.rec.already"));
   // A low frame rate halves detection, so refuse below 25 fps by default.
   // The operator may enable a per-camera recording override; either low-fps
@@ -539,11 +599,14 @@ export function startRecording(camera, { resumeInto = null } = {}) {
 
   const startedAt = new Date().toISOString();
   const main = { proc: null, outDir, stderrTail: "", retryTimer: null };
-  const sub = hasSubStream ? { proc: null, outDir: subOutDir, stderrTail: "", retryTimer: null } : null;
+  const sub = hasSubStream
+    ? { proc: null, outDir: subOutDir, stderrTail: "", retryTimer: null, liveDir: canLiveView(camera) ? liveDirFor(camera.id) : null }
+    : null;
   const record = { main, sub, startedAt, stopping: false, interruptions: 0 };
   const transport = rtspTransportFor(camera);
   const proc = spawnSegmenter(camera.id, "main", authenticatedStreamUri(camera), main, transport);
   active.set(camera.id, record);
+  record.stallTimer = setInterval(() => watchForStalls(record), STALL_CHECK_MS);
 
   // The sub-stream's own startup/reconnect handling is deliberately
   // simpler than main's below: it never fails or blocks the overall
@@ -661,6 +724,7 @@ export function stopRecording(cameraId) {
 // has ever depended on, unchanged by Stage 2.
 function stopActiveRecording(cameraId, rec) {
   rec.stopping = true;
+  clearInterval(rec.stallTimer);
   if (rec.main.retryTimer) clearTimeout(rec.main.retryTimer);
   if (rec.sub?.retryTimer) clearTimeout(rec.sub.retryTimer);
 
@@ -673,6 +737,7 @@ function stopActiveRecording(cameraId, rec) {
   return Promise.all([stopSlot(rec.main), rec.sub ? stopSlot(rec.sub) : Promise.resolve()]).then(() => {
     if (active.get(cameraId) === rec) active.delete(cameraId);
     logEvent("recording_stopped", msg("log.recordingStopped"), rec.main.outDir);
+    recordingHooks.afterStop(cameraId);
     // Free, and better evidence than probing the live stream: this is
     // exactly what got captured and what the pipeline will be given. Also
     // how an RTSP camera's rate stays current after someone changes it in
@@ -745,7 +810,7 @@ function isOurRecordingProcess(pid, outDir) {
   } catch {
     return false; // not running (or not ours to signal)
   }
-  return commandLineOf(pid).includes(outDir);
+  return commandLineHasDir(commandLineOf(pid), outDir);
 }
 
 // The full command line of `pid`, or "" when it can't be read.
