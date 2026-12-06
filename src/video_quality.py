@@ -104,10 +104,16 @@ def frame_rate_profile(video_path, bucket_sec=BUCKET_SEC):
         buckets.setdefault(int((t - times[0]) // bucket_sec), []).append(t)
     # The final bucket is usually a partial window, so its count divided by a
     # full bucket_sec would read as a spurious collapse to near-zero. Dropped
-    # rather than reported as a dip.
-    complete = sorted(k for k in buckets if k < max(buckets)) or sorted(buckets)
-    per_bucket = [{"start_sec": k * bucket_sec, "fps": round(len(buckets[k]) / bucket_sec, 2)}
-                  for k in complete]
+    # rather than reported as a dip. A file shorter than one window has only
+    # that partial one: measured over its real length, not bucket_sec -- a
+    # 3-second part at 30 fps read as "3.1 fps" and was refused (三重館,
+    # 2026-12-06).
+    complete = sorted(k for k in buckets if k < max(buckets))
+    if complete:
+        per_bucket = [{"start_sec": k * bucket_sec, "fps": round(len(buckets[k]) / bucket_sec, 2)}
+                      for k in complete]
+    else:
+        per_bucket = [{"start_sec": 0.0, "fps": round((len(times) - 1) / span, 2)}]
 
     rates = sorted(b["fps"] for b in per_bucket)
     median = rates[len(rates) // 2]

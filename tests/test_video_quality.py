@@ -5,6 +5,7 @@ decision is what matters here, and building real files at exact frame rates
 is slow and imprecise (an early attempt produced 33% degradation when 50%
 was intended, purely from ffmpeg's timestamp handling).
 """
+import src.video_quality as vq
 from src.video_quality import BLOCK_BELOW_FPS, MAX_DEGRADED_FRACTION, WARN_BELOW_FPS, evaluate
 
 
@@ -90,3 +91,19 @@ def test_the_floors():
     assert WARN_BELOW_FPS == 29.0
     assert BLOCK_BELOW_FPS == 25.0
     assert evaluate(profile([24.0] * 10))["passes"] is False
+
+
+def test_a_part_shorter_than_one_window_is_measured_over_its_own_length(monkeypatch):
+    # 三重館 2026-12-06: 93 frames in 3.1 s at 30 fps read as "3.1 fps" (93 / 30 s) and the part was refused.
+    monkeypatch.setattr(vq, "_packet_times", lambda _path: [i / 30 for i in range(93)])
+    p = vq.frame_rate_profile("part.mkv")
+    assert p["buckets"] == [{"start_sec": 0.0, "fps": 30.0}]
+    assert p["median_fps"] == 30.0
+    assert evaluate(p)["passes"] is True
+
+
+def test_a_longer_part_still_drops_its_partial_last_window(monkeypatch):
+    # 75 s at 30 fps: two full windows count, the 15 s tail does not drag the profile down.
+    monkeypatch.setattr(vq, "_packet_times", lambda _path: [i / 30 for i in range(75 * 30)])
+    p = vq.frame_rate_profile("part.mkv")
+    assert [b["fps"] for b in p["buckets"]] == [30.0, 30.0]
