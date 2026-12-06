@@ -548,7 +548,8 @@ function watchForStalls(record, now = Date.now()) {
     if (!stalled) continue;
     slot.stderrTail += `\nNo new video for ${STALL_AFTER_MS / 1000} s: restarting this stream.`;
     slot.growth = null;
-    proc.kill();
+    // Forcefully: a hung ffmpeg may never act on a polite stop, and its file has stopped growing anyway.
+    proc.kill("SIGKILL");
   }
 }
 
