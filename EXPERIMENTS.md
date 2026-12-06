@@ -6972,3 +6972,16 @@ Game shares (lesson shares = >= 6 "other" delivered, excluded):
 Each bar met on these numbers (warm-ups -60%, real +6, warm-up + glued 10 -> 6). Lesson shares: real 9 -> 15, other 46 -> 39. Two-pair warm-ups in delivered top 10s look rare now (5 of ~240 game clips); the larger non-point group is coaching.
 
 Coaching-session signal (post hoc, same 16 labelled shares): share of a session's rallies with jev_real >= 0.5 misfires (a real game, 050baf31, had 0.04 though Jev labelled 25/28 real_point); share of rallies Jev labels "practice" separates all 16 (coaching 0.44-0.56, games <= 0.16). Within coaching shares no labelled clip had jev_real >= 0.7. Mixed game+coaching shares (6-9 "other" each) are not caught by any session rule.
+
+## 2026-12-06 — Free-model confirmation (check 5), session 1 of several: free 10/10 whole points, YOLO 9/10 (interim, no verdict)
+
+Pre-registration: scratch `warmup-fresh/capture1206/PREREGISTERED.md` (before any replay; amendment before results: compare on captured parts only). Y = what production delivered (YOLOv8n-pose + v0 + ball rule). F = the same raw parts replayed through the staging pipeline on cloud T4s with feat/free-pose-model 8440f92 (`"pose": "free"` confirmed in every job's stats), at production resolution (main stream, view-box crop, 1080p proxy). Top 10 per arm by the production rule (vetoes, early-session weight), computed from each database.
+
+Session 53c06b4e (2026-12-06 13:15, ~22 min, play: 10/11 production clips Jev-real, 0 practice). Captured parts 1, 2, 5 (part 3 ran on AWS and cannot be captured; part 4 missed by a copier bug, fixed). 15 blind clips (5 shared), operator labels:
+
+| | whole point | part | not a point |
+|---|---|---|---|
+| Y (production YOLO) | 9 | 1 | 0 |
+| F (free, staging) | 10 | 0 | 0 |
+
+Running total toward the bar (k = ceil(0.5 x sessions)): W_F - W_Y = +1, N_F - N_Y = 0. Needs 4-6 play hours before scoring. Side finding: RunPod balance is empty (staging part 5 first failed with HTTP 402 at the last fallback; production unaffected, workstation + AWS).
