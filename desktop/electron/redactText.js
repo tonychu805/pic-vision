@@ -21,6 +21,13 @@ export function redactCredentials(value) {
 }
 
 /** The last line a tool printed to stderr, without credentials, or `fallback` when it printed nothing. */
+// ffmpeg's progress ("frame= ... time="), its end-of-run summary ("video:1081KiB
+// audio:...") and "Last message repeated" are never the reason it stopped. A
+// stream the camera ended finishes with all three after the real line,
+// "Failed reading RTSP data: End of file" (checked 2026-12-06), which is kept.
+const PROGRESS_LINE = /\b(L?size|frame)=.*\btime=|\bvideo:\d+\S*B audio:|^Last message repeated/;
+
 export function lastStderrLine(stderrTail, fallback) {
-  return redactCredentials((stderrTail || "").trim().split("\n").pop()) || fallback;
+  const lines = (stderrTail || "").split(/[\r\n]+/).map((l) => l.trim()).filter((l) => l && !PROGRESS_LINE.test(l));
+  return redactCredentials(lines.pop() ?? "") || fallback;
 }

@@ -27,6 +27,7 @@ import { hasLocalProxy, localProxyDir, prepareLocalProxy } from "./localProxy.js
 import Store from "electron-store";
 import { lastStderrLine } from "./redactText.js";
 import { canLiveView, commandLineHasDir, liveDirFor, recordingHooks, recordingOutputArgs } from "./liveOutput.js";
+import { checkGrowth, reportStreamEvent, STALL_AFTER_MS } from "./streamHealth.js";
 
 const IS_WINDOWS = process.platform === "win32";
 
@@ -491,6 +492,7 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, t
   if (attempt === 0) {
     record.interruptions += 1;
     logEvent("recording_interrupted", msg("log.streamLost", { label: cameraLabel, slot: slotName }), reason);
+    reportStreamEvent({ cameraId, slot: slotName, kind: "lost", reason });
   }
   slot.proc = null;
   slot.retryTimer = setTimeout(() => {
@@ -500,6 +502,7 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, t
     const healthy = setTimeout(() => {
       if (slot.proc === proc && !record.stopping) {
         logEvent("recording_resumed", msg("log.streamResumed", { label: cameraLabel, slot: slotName }), slot.outDir);
+        reportStreamEvent({ cameraId, slot: slotName, kind: "resumed" });
       }
     }, RECONNECTED_AFTER_MS);
     const startedAt = Date.now();
@@ -512,6 +515,42 @@ function reconnect(cameraId, slotName, url, slot, record, cameraLabel, reason, t
       else reconnect(cameraId, slotName, url, slot, record, cameraLabel, lastError(slot, code), transport, attempt + 1);
     });
   }, reconnectDelayMs(attempt));
+}
+
+// A stream that hangs without exiting (no new video, process still alive)
+// never reaches the reconnect above, which only an exit starts: found when
+// 三重館's sub-stream recorded 3 seconds of a 5-minute stretch (2026-12-06).
+// Each running stream's files must keep growing; one that stops for
+// STALL_AFTER_MS is ended, and its own exit handler reconnects it.
+const STALL_CHECK_MS = 10_000;
+
+function slotBytes(dir) {
+  let total = 0;
+  try {
+    for (const f of readdirSync(dir)) if (SEGMENT_RE.test(f)) total += statSync(path.join(dir, f)).size;
+  } catch {
+    return 0;
+  }
+  return total;
+}
+
+function watchForStalls(record, now = Date.now()) {
+  if (record.stopping) return;
+  for (const slot of [record.main, record.sub]) {
+    const proc = slot?.proc;
+    if (!proc || proc.exitCode !== null || proc.signalCode !== null) {
+      if (slot) slot.growth = null;
+      continue;
+    }
+    if (slot.growth?.proc !== proc) slot.growth = { proc, watch: null };
+    const { watch, stalled } = checkGrowth(slot.growth.watch, slotBytes(slot.outDir), now);
+    slot.growth.watch = watch;
+    if (!stalled) continue;
+    slot.stderrTail += `\nNo new video for ${STALL_AFTER_MS / 1000} s: restarting this stream.`;
+    slot.growth = null;
+    // Forcefully: a hung ffmpeg may never act on a polite stop, and its file has stopped growing anyway.
+    proc.kill("SIGKILL");
+  }
 }
 
 // `resumeInto`: carry on in an existing recording's folder rather than
@@ -567,6 +606,7 @@ function startRecordingNow(camera, { resumeInto = null } = {}) {
   const transport = rtspTransportFor(camera);
   const proc = spawnSegmenter(camera.id, "main", authenticatedStreamUri(camera), main, transport);
   active.set(camera.id, record);
+  record.stallTimer = setInterval(() => watchForStalls(record), STALL_CHECK_MS);
 
   // The sub-stream's own startup/reconnect handling is deliberately
   // simpler than main's below: it never fails or blocks the overall
@@ -684,6 +724,7 @@ export function stopRecording(cameraId) {
 // has ever depended on, unchanged by Stage 2.
 function stopActiveRecording(cameraId, rec) {
   rec.stopping = true;
+  clearInterval(rec.stallTimer);
   if (rec.main.retryTimer) clearTimeout(rec.main.retryTimer);
   if (rec.sub?.retryTimer) clearTimeout(rec.sub.retryTimer);
 
