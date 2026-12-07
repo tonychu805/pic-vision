@@ -117,11 +117,9 @@ def test_a_plain_model_gives_a_crop_with_no_prefetch_split():
 @pytest.fixture
 def pod(monkeypatch, tmp_path):
     from cloud_pipeline import pod_driver
-    weights = tmp_path / "pose.torchscript"
-    weights.write_bytes(b"x")
-    monkeypatch.setattr(pod_driver, "POSE_LOCAL", str(weights))
+    monkeypatch.setattr(pod_driver, "fetch_pose", lambda s3_in: None)
+    monkeypatch.setattr(pod_driver, "load_pose_model", lambda: "pose model")
     monkeypatch.setattr(pod_driver, "_check_cancel", lambda stage, message: None)
-    monkeypatch.setattr(pose, "PoseModel", lambda path: "pose model")
     return pod_driver
 
 
@@ -291,3 +289,58 @@ def test_usable_cpus_never_exceeds_what_the_process_may_run_on():
     from src import cpus
     n = cpus.usable_cpus()
     assert 1 <= n <= len(os.sched_getaffinity(0)) <= (os.cpu_count() or n)
+
+
+# --- The pose model and the hit finder trained on its poses travel together (2026-11-29) ---
+
+def test_each_pose_setting_loads_the_hit_finder_trained_on_its_poses(monkeypatch):
+    from cloud_pipeline import pod_driver
+    for setting in pod_driver.POSE_FILES:
+        monkeypatch.setattr(pod_driver, "POSE", setting)
+        assert pod_driver.hit_finder_model().pose == pod_driver.POSE_HIT_FINDER[setting][0]
+
+
+def test_a_hit_finder_trained_on_other_poses_is_refused(monkeypatch):
+    from cloud_pipeline import pod_driver
+    monkeypatch.setitem(pod_driver.POSE_HIT_FINDER, "free", ("yolox-m+yolox-s+rtmpose-s", "hit_finder_v0.json"))
+    with pytest.raises(ValueError, match="yolov8n-pose"):
+        pod_driver.hit_finder_model()
+
+
+def test_the_free_hit_finder_carries_its_own_swing_threshold():
+    v0, v1 = HF.Model(os.path.join(os.path.dirname(HF.__file__), "hit_finder_v0.json")), \
+        HF.Model(os.path.join(os.path.dirname(HF.__file__), "hit_finder_v1.json"))
+    assert (v0.pose, v0.swing_speed) == ("yolov8n-pose", HF.S), "v0 predates both fields and keeps production's values"
+    assert v1.swing_speed < HF.S, "the free model reads fast wrists slower; its threshold is calibrated lower"
+
+
+def test_the_swing_threshold_decides_which_wrist_peaks_are_swings():
+    track = {f: {"box": [0, 0, 10, 100], "kp": [[0, 0, 0]] * 9 + [[5.5 * f if f == 20 else 0, 0, 0.9], [0, 0, 0.9]] + [[0, 0, 0]] * 6}
+             for f in range(10, 31)}
+    speed = HF.wrist_speed(track)[22]                 # the wrist's jump at frame 20, seen over LAG frames
+    assert HF.swing_picks([track], s=speed - 1e-6) and not HF.swing_picks([track], s=speed + 1e-6)
+
+
+def test_the_free_model_runs_both_passes_through_one_object():
+    from src.pose_topdown_torch import Passes
+    calls = []
+
+    class Half:
+        def prepare(self, frames):
+            return [f.shape for f in frames]
+
+    pair = Passes(Half(), Half(), (2, 3, 6, 7))
+    full, far = pair.models().values()
+    import numpy as np
+    prepared = full.prepare([np.zeros((10, 10, 3), np.uint8)])
+    assert prepared == ([(10, 10, 3)], [(4, 4, 3)]), "the far pass's input is the close-up crop"
+    import src.pose_topdown_torch as T
+    T_infer = T.infer_passes
+    T.infer_passes = lambda jobs: calls.append([j[2] for j in jobs]) or (["whole"], ["far"])
+    try:
+        assert full.infer(prepared) == ["whole"] and far.infer(None) == ["far"]
+        assert calls == [[(0, 0), (2, 3)]], "one GPU round for both, the far result shifted by the crop's corner"
+        with pytest.raises(RuntimeError, match="before the whole-frame pass"):
+            far.infer(None)
+    finally:
+        T.infer_passes = T_infer

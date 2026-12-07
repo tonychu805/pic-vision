@@ -173,14 +173,57 @@ HEALTHY_DETECTION_RATE = 0.25
 # marked balls are found against 3 and 3 on the whole frame (EXPERIMENTS.md 2026-11-01).
 # Off (2026-11-12): the whole frame, as production and as the hit finder was judged on.
 CROP_TO_COURT = False
-# Badges (src/badges.py) need player pose: YOLOv8n-pose as TorchScript,
-# exported with the pod's Torch 2.1 runtime at 736x1280. The operator
-# selected the faster model after the staging replay, accepting possible
-# badge changes (ADR-164). The image has torch but not ultralytics, so
-# src/pose.py does the rest.
+# Badges (src/badges.py), the hit finder, Jev's head boxes and the archive blur need player pose.
 BADGES = True
-POSE_R2_KEY = "weights/staging-yolov8n-pose-736x1280-torch21-20261030.torchscript"
-POSE_LOCAL = "/workspace/yolov8n-pose-736x1280.torchscript"
+# Which pose model, and with it the hit finder trained on its poses (one switch, so the two never mix):
+#   "free": YOLOX-m + YOLOX-s + RTMPose-s, Apache-2.0 (src/pose_topdown_torch.py, hit_finder_v1.json);
+#           2026-11-29: YOLO's speed, 17/24 highlight-worthy PGC rallies in a top 10 vs YOLO's 15/24.
+#   "yolo": YOLOv8n-pose (AGPL-3.0, an Ultralytics export; src/pose.py, hit_finder_v0.json). Rollback only.
+POSE = "free"
+POSE_FILES = {"free": ("POSE_DET", "POSE_FAR_DET", "POSE"), "yolo": ("YOLO_POSE",)}
+POSE_HIT_FINDER = {"free": ("yolox-m+yolox-s+rtmpose-s", "hit_finder_v1.json"), "yolo": ("yolov8n-pose", "hit_finder_v0.json")}
+# Each file as <NAME>_R2_KEY / <NAME>_LOCAL: the workstation agent caches them by these names.
+POSE_DET_R2_KEY = "weights/yolox_m-640-torch21.torchscript"
+POSE_DET_LOCAL = "/workspace/yolox_m-640-torch21.torchscript"
+POSE_FAR_DET_R2_KEY = "weights/yolox_s-640-torch21.torchscript"
+POSE_FAR_DET_LOCAL = "/workspace/yolox_s-640-torch21.torchscript"
+POSE_R2_KEY = "weights/rtmpose_s-256x192-b16-torch21.torchscript"
+POSE_LOCAL = "/workspace/rtmpose_s-256x192-b16-torch21.torchscript"
+YOLO_POSE_R2_KEY = "weights/staging-yolov8n-pose-736x1280-torch21-20261030.torchscript"
+YOLO_POSE_LOCAL = "/workspace/yolov8n-pose-736x1280.torchscript"
+_pose_model = None
+
+
+def fetch_pose(s3_in):
+    """Download the selected pose model's files that are not on this pod yet (atomically: a .part, then renamed)."""
+    for name in POSE_FILES[POSE]:
+        key, local = globals()[f"{name}_R2_KEY"], globals()[f"{name}_LOCAL"]
+        if not os.path.exists(local):
+            s3_in.download_file(BUCKET, key, local + ".part")
+            os.replace(local + ".part", local)
+
+
+def load_pose_model():
+    """The selected pose model, loaded once per pod (its files fetched by fetch_pose)."""
+    global _pose_model
+    if _pose_model is None:
+        if POSE == "free":
+            from src.pose_topdown_torch import TorchTopDownModel
+            _pose_model = TorchTopDownModel(POSE_DET_LOCAL, POSE_LOCAL, POSE_FAR_DET_LOCAL)
+        else:
+            from src.pose import PoseModel
+            _pose_model = PoseModel(YOLO_POSE_LOCAL)
+    return _pose_model
+
+
+def hit_finder_model():
+    """The hit finder trained on the selected pose model's poses; refuses a mismatched pair."""
+    from src import hit_finder
+    pose_name, file = POSE_HIT_FINDER[POSE]
+    model = hit_finder.Model(os.path.join(os.path.dirname(hit_finder.__file__), file))
+    if model.pose != pose_name:
+        raise ValueError(f"{file} was trained on {model.pose} poses, not {pose_name}")
+    return model
 # Hit finder (src/hit_finder.py, staging 2026-11-12): the top-rally clips and
 # the badges use rallies found from paddle swings instead of net crossings,
 # ranked by the same score. It poses EVERY frame twice with the same YOLOv8n
@@ -636,12 +679,11 @@ def measure_badges(s3_in, video, segments, crossings, calib, known=None):
     try:
         import numpy as np
         from src.badges import measure
-        from src.pose import PoseModel, pose_frames, pose_video
+        from src.pose import pose_frames, pose_video
         from src.cpus import limit_threads
         limit_threads()          # pool sizes from the pod's real CPUs, not the host's (src/cpus.py)
         started = time.time()
-        if not os.path.exists(POSE_LOCAL):
-            s3_in.download_file(BUCKET, POSE_R2_KEY, POSE_LOCAL)
+        fetch_pose(s3_in)
         probe = subprocess.run(
             ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration",
              "-of", "json", video], capture_output=True, text=True, check=True)
@@ -670,7 +712,7 @@ def measure_badges(s3_in, video, segments, crossings, calib, known=None):
                 last[0] = time.time()
                 _check_cancel("badges", f"measuring for badges: posed {done}/{total} rally frames...")
 
-        poses.update(pose_video(video, to_pose, PoseModel(POSE_LOCAL), homography, progress=progress))
+        poses.update(pose_video(video, to_pose, load_pose_model(), homography, progress=progress))
         result = measure(poses, segments, w, h, crossings)
         result["pose_frames"] = len(frames)
         result["pose_reused"] = len(frames) - len(to_pose)
@@ -694,12 +736,10 @@ def hit_finder_segments(s3_in, video, csv_path, calib, crossings, fallback, far_
     info = {"crossing_rallies": len(fallback)}
     try:
         from src import hit_finder
-        from src.pose import PoseModel
         from src.cpus import limit_threads
-        info.update(threads=limit_threads())   # as pod_infer: the pod's real CPUs, not the host's
+        info.update(threads=limit_threads(), pose=POSE)   # as pod_infer: the pod's real CPUs, not the host's
         started = time.time()
-        if not os.path.exists(POSE_LOCAL):
-            s3_in.download_file(BUCKET, POSE_R2_KEY, POSE_LOCAL)
+        fetch_pose(s3_in)
         _check_cancel("hit_finder", "finding rallies from paddle swings...")
         last = [time.time()]
 
@@ -709,8 +749,8 @@ def hit_finder_segments(s3_in, video, csv_path, calib, crossings, fallback, far_
                 _check_cancel("hit_finder", f"finding rallies from paddle swings: posed {done}/{total} frames...")
 
         poses = {}
-        segs, found = hit_finder.find_rallies(video, csv_path, calib, crossings, PoseModel(POSE_LOCAL), progress=progress,
-                                              keep_full=poses, keep_far=far_poses)
+        segs, found = hit_finder.find_rallies(video, csv_path, calib, crossings, load_pose_model(), progress=progress,
+                                              model=hit_finder_model(), keep_full=poses, keep_far=far_poses)
         info.update(found, rallies=len(segs), sec=round(time.time() - started, 1))
         _log(f"hit finder: {len(segs)} rallies ({len(fallback)} from net crossings), {found['candidates']} swings, "
              f"{found['posed']} of {found['frames']} frames posed (both passes, one decode) in {info['sec']}s")
@@ -753,8 +793,7 @@ def jev_checks(video, rallies, calib, poses=None):
         pose_model = None
         if not poses:
             try:
-                from src.pose import PoseModel
-                pose_model = PoseModel(POSE_LOCAL)
+                pose_model = load_pose_model()
             except Exception as e:  # noqa: BLE001 -- faces (YuNet) and the off-court blur still apply
                 _log(f"jev: no pose model for head boxes: {type(e).__name__}: {e}")
 
@@ -1306,8 +1345,8 @@ def prefetch_models():
     try:
         s3_in, _ = _r2_clients()
         fetch_weights(s3_in, "/workspace")
-        if BADGES and not os.path.exists(POSE_LOCAL):
-            s3_in.download_file(BUCKET, POSE_R2_KEY, POSE_LOCAL)
+        if BADGES or HIT_FINDER:
+            fetch_pose(s3_in)
         _log("warm start: models ready")
     except Exception as e:  # noqa: BLE001 -- see docstring
         _log(f"warm start: prefetch skipped ({type(e).__name__}: {e})")

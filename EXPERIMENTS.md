@@ -6366,3 +6366,644 @@ Two PGC parts (2026-09-25T08-40 session-002/003, 10 min each, 1080p proxy) repla
 Conversion time, 2 threads on the 16-core workstation: 8.8-10.2 s per 60 s, the same capped or not. Ball seen in 1,493 (uncapped) vs 1,494 (capped) of 3,600 frames, 1,428 at the same spot (≤ 20 px). Net crossings 50 vs 44 (43 matched within 0.3 s; 4 of the 6 lost come in close back-and-forth pairs). Rallies identical: (19.8-23.4), (56.7-62.3) in both.
 
 **Conclusion.** Uncapped, the copy is as large as the original, so it saved no upload time and added the conversion delay. Capped at 2.5 Mbps (a camera sub-stream's rate) it is about 2-3x smaller with the same rallies on this sample. Caveats: one 2-minute sample with only 2 rallies; not measured on true 4K footage or on a venue PC's CPU.
+
+## 2026-11-26 — Permissive pose model, stage 1: RTMO-m (Apache-2.0) vs production YOLOv8n-pose (AGPL-3.0)
+
+**Why.** Ultralytics' YOLOv8 weights are AGPL-3.0 and Ultralytics lists serving them through a SaaS as needing its Enterprise License (price quote-only). Can a permissively licensed model replace YOLOv8n-pose in the hit finder, badges, framing and the archive blur? Branch `exp/permissive-pose`.
+
+**Setup.** RTMO-m body7 640x640, official OpenMMLab ONNX (onnxruntime-gpu 1.32, fp32, separate venv so the workstation's production `.venv` is untouched), wrapped as `src/pose_rtmo.RtmoModel` with `src/pose.PoseModel`'s interface. Reference: the exact production TorchScript (`staging-yolov8n-pose-736x1280-torch21-20261030`, fp16, 736x1280). Same 1,800 frames: PGC 2026-09-25T08-40 session-002, first 2 min, every 2nd frame (the hit finder's stride), 1920x1080. `scripts/pose_compare.py` dumps each, `scripts/pose_compare_report.py` matches people per frame by box IoU >= 0.5. **Agreement with production, not accuracy.**
+
+**Result (whole-frame pass only).**
+| | RTMO-m 640 vs YOLOv8n-pose 736x1280 |
+|---|---|
+| near players (box >= 200 px) | 98% found (5489/5594) |
+| mid (80-200 px) | **33%** (37% at IoU 0.3) |
+| far (< 80 px) | **3%** (4% at IoU 0.3) |
+| keypoint gap on matched people | median 1.9% of the box diagonal, wrists 1.9% |
+| model time | 12.5 ms/frame vs 5.4 ms/frame (2.3x slower; fp32 ONNX, unoptimised) |
+
+**Read.** Where RTMO sees a player, its joints match YOLO's closely. It misses most mid and far players because this export is fixed at 640x640 (rejects 736x1280), half YOLO's input width. Not yet a replacement. Not tested yet: RTMO on the hit finder's far close-up crop (the production second pass that enlarges the far court), tiling the frame, fp16/TensorRT, and stage 2 (hit finder rallies and badges end to end against labels). Training-data licence of "body7" (seven datasets) still to check alongside the weights' Apache-2.0.
+
+**Stage 1b (same day): the far close-up, and a top-down pair.** Added production's second pass (the hit finder's far close-up, `src/hit_finder.far_crop_box`, box (468, 15, 1286, 476) on this camera) and **YOLOX-m (Megvii release, Apache-2.0, COCO) + RTMPose-m (OpenMMLab ONNX, Apache-2.0, body7)**, top-down (`src/pose_topdown.TopDownModel`). Same 1,800 frames; agreement with production YOLOv8n-pose.
+
+| | RTMO-m | YOLOX-m + RTMPose-m |
+|---|---|---|
+| whole frame: near / mid / far | 98% / 33% / 3% | **97% / 96%** / 45% |
+| far close-up: mid / far | 79% / 48% | **98% / 88%** |
+| extra people per frame (close-up) | 2.25 | **0.05** |
+| joint gap (median, % of box diagonal) | 1.5-1.9 | 1.5-2.1 (wrists 1.7-2.1) |
+| model time per frame | 12.5 ms | 42.3 ms whole, 24.3 ms close-up (YOLO 5.3 / 5.3) |
+
+**Read.** The top-down pair reproduces production's two passes closely; RTMO is out. It is 6-8x slower as written (one person at a time, fp32, CPU crops): next, batch a frame's people and fp16, then stage 2 (hit finder rallies and badges end to end against labels). Whole-frame extras (2.43 per frame) likely off-court people the hit finder drops; stage 2 will show.
+
+**Stage 1c (speed, same frames, workstation RTX 2000 Ada).** Model-only, TensorRT fp16 (onnxruntime 1.32 TensorRT EP, TensorRT 10.16, Python 3.12 env): YOLOX-m 4.9 ms (CUDA fp32 12.8), YOLOX-s 3.0, YOLOX-tiny 1.4, RTMPose-m for 7 people 2.7 (6.9). End to end through `TopDownModel` (detector input prepared outside the timer, as YOLO's is; a frame's people in one pose call): **YOLOX-m + RTMPose 22.9 ms whole frame, 9.3 ms far close-up** vs YOLO 5.4 / 5.3; agreement unchanged (97/96/45%, close-up 98/88%). YOLOX-s: 24.0 / 11.0 ms but mid 88%, far 6% on the whole frame: not worth it. Profile: the two models ~8.6 ms; the rest is Python glue (float conversion ~2 ms, crops ~1 ms, copies, decode). Closing that needs GPU-side crops and direct TensorRT binding. Engines take ~2.5 min to build per model per GPU type (cached). Next: RF-DETR Keypoint (single model, Apache-2.0 per repo LICENSE and Roboflow's launch post; "preview").
+
+**Stage 1d: RF-DETR Keypoint, and on-court agreement.** RF-DETR Keypoint preview (`rf-detr-keypoint-preview-xlarge.pth`, ships in the base Apache-2.0 `rfdetr` 1.12.1 package; restricted sizes live in `rfdetr-plus`; repo LICENSE Apache-2.0; no ultralytics dependency), 576x576, untuned predict: whole frame near/mid/far 96/29/15%, close-up mid/far 99/89%, 33 ms/frame. New `scripts/pose_compare_court.py` scores only the people `hit_finder.people_per_frame` keeps (near half from the whole frame, far half from the close-up, feet inside COURT_X/COURT_Y):
+
+| candidate | near half found | far half found | extras near / far per frame |
+|---|---|---|---|
+| RTMO-m | 84.7% | 71.7% | 2.10 / 1.72 |
+| **YOLOX-m + RTMPose-m (TRT)** | **90.0%** | **97.9%** | **0.24 / 0.02** |
+| YOLOX-s + RTMPose-m (TRT) | 84.1% | 97.1% | 0.06 / 0.01 |
+| RF-DETR Keypoint | 86.4% | 98.8% | 1.37 / 0.65 |
+
+(YOLO keeps 3.15 near, 1.74 far per frame.) YOLOX-m + RTMPose leads, with almost no extras; RF-DETR adds people (risk of false swings). The ~10% near-half disagreement is unexplained: YOLO is not ground truth. Next: look at disagreement frames, then stage 2.
+
+**Near-half disagreements, looked at (16 frames, contact sheet).** Most are not people: a black ball bag by the near baseline is called a person by **both** models, on and off frame to frame (YOLO-only in 5 of 8 sampled, candidate-only in 6 of 8). The rest are box-shape differences on real people (crouching at the bag, overlapping players), not misses. No clear real player found only by YOLO. Side finding: production YOLO counts that ball bag as an on-court person in many frames; whether it ever makes a false swing is worth a separate check.
+
+**Wrists during swings (same frames, on-court people only, YOLOX-m + RTMPose vs YOLO).** Wrist speed from YOLO's own track; "swings" = top 10% wrist speed, "calm" = slower half.
+
+| | near half (~279 px tall) | far half, close-up (~102 px tall) |
+|---|---|---|
+| wrist gap, calm (p50 / p90) | 6.0 / 29.2 px | 1.7 / 3.9 px |
+| wrist gap, swings (p50 / p90) | **11.4 / 69.3 px** | **2.9 / 13.6 px** |
+| candidate wrist confidence >= 0.5, calm -> swings | 76% -> 70% | 96% -> 80% |
+
+**Read.** The models agree on people but disagree about twice as much on wrists exactly during fast motion (p90 near ~25% of body height). Which is right is unknown (blur). The hit finder (`hit_finder_v0`) and badge bars were trained/tuned on YOLO poses, so a pose swap may need the hit finder retrained, not a drop-in. Stage 2a should measure swings found (near and far) first, then rallies and badges.
+
+**Stage 2a: the production hit finder on both pose models (4 PGC parts, 40 min, 2026-09-25 08:40 #2, 10:01 #3, 11:01 #3, 12:01 #3).** Same ball predictions (k14, `scripts/pod_infer.py`), crossings and `hit_finder_v0`; only the poses differ (`scripts/pose_dump_passes.py` = production's two passes; `scripts/hit_compare.py` = `rallies_from_poses`' own steps). Hits matched by side and +-0.3 s, rallies by IoU >= 0.5.
+
+| | YOLOv8n-pose | YOLOX-m + RTMPose-m | both |
+|---|---|---|---|
+| swing candidates | 4,251 | 2,882 | |
+| accepted hits | 1,210 | 781 | |
+| hits near / far | 705 / 505 (58/42%) | 478 / 303 (61/39%) | 332 / 220 (47% / 44% of YOLO's) |
+| rallies | **75** | **49** | **37** |
+| pose time per 10-min part | 93 s | 200-326 s | |
+
+Per part rallies YOLO -> new (agreed): 18 -> 10 (8), 17 -> 8 (8), 14 -> 9 (3), 26 -> 22 (18).
+
+**Read.** Not a drop-in: with the hit finder as trained, the candidate yields ~35% fewer rallies and half of YOLO's rallies differ, at 2-3.5x the pose time. Most likely the trained swing model fits YOLO's wrist habits (wrist gaps double during swings, above); which rallies are real is not settled (no PGC labels yet). Both models lean ~60/40 to near-court hits, though real rally shots alternate sides: points to false near hits (warm-up, the ball bag) or missed far ones, a hit-finder issue either way and a cheap label-free health check. **Recommendation:** keep YOLO for now (lawyer + Ultralytics quote); move only as part of the hit finder retrain on PGC rec labels, retrained on the new model's poses, switching once it matches YOLO on labelled rallies, after GPU-side speed work.
+
+**Stage 3: the hit finder retrained on the free model's poses, scored against labels (2026-11-26).** Same recipe as `hit_finder_v0` (`scripts/hit_detector.py`, feat/ball-recall-eval 2abdf2d, run from that commit's worktree unchanged): trained on brickwall_30fps + brickwall-SEMI with the v5 hit labels, tested on the 9 labelled PGC parts (`eval/labels/pgc_*`, 89 rallies: 24 graded highlight-worthy (quality 1), 65 ordinary), same k14 ball predictions. Only the poses differ: YOLOv8n-pose (the original cached poses) vs YOLOX-m + RTMPose-m (TensorRT, every frame, both passes; `scripts/stage3_pose_all.py`). Scoring `scripts/stage3_quality_split.py`: rallies by IoU 0.5, split by quality; top 10 per game (game = recording session, 7 games) ranked by production's `score_segments`, before Jev and the warm-up veto (can't run offline). The dev pick reproduced v0's setting for YOLO (cut 0.7, gap 3 s; practice F 0.895); for the free model it picked cut 0.6, gap 4 s (practice F ~0.86).
+
+| PGC test (9 parts, labels) | YOLO, 0.7/3 | free, 0.7/3 | free, own 0.6/4 |
+|---|---|---|---|
+| **highlight-worthy reaching a top 10** | **15/24** | 13/24 | 13/24 |
+| top-10 clips not a rally | 21/66 | 22/63 | 24/64 |
+| highlight-worthy found | 21/24 | 18/24 | 18/24 |
+| ordinary found | 46/65 | 44/65 | 46/65 |
+| all found | 67/89 | 62/89 | 64/89 |
+| flags real | 49.6% | 52.5% | 47.8% |
+
+**Read.** Retrained, the free model is close but not equal on what players see: 2 fewer highlight-worthy rallies in the top 10, 3 fewer found (n = 24, so near noise, not proven equal). Tuning its own settings doesn't close it. Also from the baseline itself: about a third of the pre-veto top 10 are not rallies, and 6 of the 21 highlight-worthy rallies YOLO finds are ranked below the top 10 (a ranking issue, independent of poses). A generous on-court filter before the pose step (`src/pose_topdown.on_court`, feet within 30 ft of the court) cut brickwall's far close-up from 13.4 to 5.6 people per frame and 27 -> 15 ms with no on-court person lost; little gain at PGC.
+
+**Stage 3b: why the free model missed highlight rallies, and the fix.** The 3 highlight-worthy rallies only YOLO's arm found: one found 6 s late (IoU just under 0.5), one with hits but not chained, one with few swings (candidates 20 -> 11, near hits 9 -> 2). On frames both models place the same players and near-identical skeletons; wrist confidence passes the swing detector's CONF 0.3 (95% vs 100%). The cause is wrist **speed**: the free model reads fast wrists ~30% slower (missed rally p90 0.047 vs 0.067 body heights/frame), and the swing-pick threshold S = 0.06 (`eval_arm_swing_hits`, hand-set on YOLO poses, applied before the trained model) cuts its swings. **Calibrated on the practice videos only** (brickwall, 247k wrist-speed samples each): YOLO 8.37% of samples >= 0.06, free 4.90%; the same share for the free model is S = **0.048**. Dev pick with S 0.048: cut 0.7, gap 4 s (practice F 0.854). PGC test run once (`scripts/stage3_with_swing_s.py 0.048 scripts/stage3_quality_split.py ... 0.7,4.0`):
+
+| PGC test (9 parts, labels) | YOLO, S 0.06, 0.7/3 | free, S 0.048, 0.7/4 |
+|---|---|---|
+| **highlight-worthy reaching a top 10** | 15/24 | **15/24** |
+| top-10 clips not a rally | 21/66 | 20/67 |
+| highlight-worthy found | 21/24 | 20/24 |
+| ordinary found | 46/65 | 52/65 |
+| all found | 67/89 | 72/89 |
+| flags real | 49.6% | 58.1% |
+
+**Read.** With its swing threshold calibrated (on training footage) and the hit finder retrained (v0's recipe), YOLOX-m + RTMPose-m (Apache-2.0) matches YOLOv8n-pose on what players see and does better on the guards, n = 24 highlight-worthy, one run. Not yet checked: badges (bars set on YOLO poses; swing speeds feed them). Still needed before production: badge calibration, GPU-side speed work, porting into pod_driver/hit_finder, staging A/B.
+
+**Stage 4: deployable form and speed (2026-11-26).** Goal: run the free pair on the pod as it is (PyTorch 2.1 image, no new installs), as fast as YOLOv8n-pose. Env: separate `venv-torch21` (Python 3.10, torch 2.1.0, torchvision 0.16; CUDA 12.1 build vs the pod's 11.8), workstation RTX 2000 Ada = the RunPod card. Not in the production `.venv`.
+- **Files.** `scripts/export_topdown_torchscript.py` writes TorchScript like the production YOLO file: YOLOX-m/-s from Megvii's own PyTorch code + `yolox_{m,s}.pth` (Apache-2.0); RTMPose-m from the official ONNX via onnx2torch (Apache-2.0), shapes folded by onnxsim at batch 16, one-sided Clip -> Max, constant reshapes. Export-time tools only; loading needs torch alone. RTMPose's trace takes exactly 16 people per call (last call padded).
+- **Same output as the official models** (`scripts/check_topdown_torchscript.py`, 60 PGC frames, fp16): every ONNX person found; on-court people identical (98/98); joints median 0.2% body height. Extra people (543 vs 452) are all off court and appear at fp32 too: the .pth weights differ slightly from Megvii's ONNX export.
+- **GPU glue** (`src/pose_topdown_torch.TorchTopDownModel`, PoseModel interface): letterbox, decode, NMS, roi_align cut-outs, SimCC on the GPU. Same people as the CPU glue (577/577, 173/173).
+- **Speed, production's call** (`scripts/bench_pose_passes.py`: `pose_video_passes`, whole + far close-up, 1,800 posed frames, PGC 09-25 session-002, two alternating rounds, ms per posed frame): YOLOv8n **10.2-10.3**; free pair, CPU-ish first version 21.9-22.3; + detector at 640x384 instead of a 640 square (99.6-99.8% of on-court people kept), channels-last, pinned upload: **13.7-13.9**; + YOLOX-s for the far close-up only: **13.4**. Decode alone 4.4 ms, so neither is decode-bound.
+- **Tried, little or no gain:** CUDA graphs (~5%, networks are compute-bound; works only after the shape fixes), freeze + optimize_for_inference (~4% RTMPose, 0 YOLOX), court filter (PGC: everyone within 30 ft). **Rejected:** YOLOX-s for the whole frame (88% of near players); fp16 cut-outs (5% of joints moved half a body height); dropping far-side people from the whole-frame pass (badges, Jev and the archive blur read them).
+- **Joint stability of the 640x384 detector input vs square** (128 frames): joints with confidence >= 0.3 p99 0.019 body heights, wrists >= 0.3 jump > 0.1 in 0.06%; the large moves are confidence < 0.3 joints, which the swing detector skips.
+- **Stage by stage** (one batch, serial, mix): RTMPose 3.6, YOLOX-m whole 2.5, YOLOX-s far 1.2, cut-outs 0.7, frame stack 1.1 ms; the rest is per-call glue and the loop's per-person records.
+
+**Read.** Deployable with no pod changes, at ~1.3x YOLO's pose time (+3.2 ms per posed frame: ~+14 s per 5-min part on this card). The stage-3 quality result used ONNX poses at a 640 square; the hit finder must be retrained on poses from this exact path before any staging run.
+
+**Stage 5: both passes in one GPU round, RTMPose-s, and quality on the deployable path (2026-11-29).**
+- **Paired passes** (`pose_topdown_torch.infer_passes` / `Passes`: both detectors launched before either is read, one pose call for both passes' people, one copy back). Output identical to separate passes (900 frames, 10,422 people, max diff 0.000 px). Speed 14.4 -> 14.1 ms per posed frame: the step is GPU compute, not waiting.
+- **RTMPose-s** (official OpenMMLab ONNX, body7, Apache-2.0; same pre/post-processing as m). Its first fp16 export put every joint at one point with confidence 0: ScaleNorm's sum(v*v) overflows fp16. `export_topdown_torchscript.py --fp32-norm` runs just the two ScaleNorms in fp32 (the cast needs copy=True, or the fp32 trace records later uses of v as the cast). After the fix: fp16 vs ONNX argmax agree 88.6% (random input); on PGC, joint confidence median 0.70 (m 0.69), wrists within a median 1.1% body height of m's. 2.9 vs 6.1 ms per 16 people.
+- **Speed, production's call, GPU free** (`bench_pose_passes.py --paired`, 1,800 posed frames, three alternating rounds): YOLOv8n 10.2/10.3/10.3; YOLOX-m + RTMPose-m 12.9/13.1/13.1; **YOLOX-m + RTMPose-s 10.5/10.5/10.6** ms per frame.
+- **Quality, same recipe as 3b, on poses from this exact path** (`scripts/stage5_pose_all.py`: TorchScript, GPU glue, paired passes, court filter; swing threshold from `scripts/stage5_calibrate_swing.py` on practice videos only; cut/gap picked on the practice set; PGC tested once):
+
+| PGC test (9 parts, 24 highlight-worthy / 65 ordinary) | YOLOv8n (S 0.06, 0.7/3) | RTMPose-m (S 0.0484, 0.6/4) | **RTMPose-s (S 0.0506, 0.6/3)** |
+|---|---|---|---|
+| highlight-worthy reaching a top 10 | 15/24 | 15/24 | **17/24** |
+| top-10 clips not a rally | 21/66 | 27/70 | 25/70 |
+| highlight-worthy found | 21/24 | 19/24 | 22/24 |
+| all found | 67/89 | 72/89 | 73/89 |
+| flags real | 49.6% | 45.0% | 50.0% |
+
+**Read.** YOLOX-m + RTMPose-s (all Apache-2.0) is the candidate: YOLO's speed, and on what players see at least as good (17 vs 15 of 24; one run, a 2-rally difference is within noise). It lets slightly more non-rallies into the top 10 (36% vs 32% of clips). Before production: badge calibration on these poses, porting into pod_driver/hit_finder (new files, retrained hit finder, S 0.0506, cut 0.6 gap 3), staging A/B.
+
+**Stage 6: badges, head blur, and the pod path (2026-11-29, branch feat/free-pose-model).** Research scripts for stages 1-5 stay on `exp/permissive-pose`.
+- **Badges** (`scripts/stage6_badges.py` on exp/permissive-pose; origin/main's `src/badges.py` unchanged): every labelled rally of brickwall, brickwall-SEMI and the 9 PGC parts (9 sessions, 170 rallies), same rallies for both pose models. Awarded: YOLO 9, free 9 (frozen ZONE_P90) or 11 (ZONE_P90 re-measured on free poses). Same rally as YOLO for 1-2 of 9; for scale, YOLO itself with a re-measured table keeps 7 of 9. On highlight-worthy rallies: YOLO 1/9, free 4/9 (base rate 37/170). Kept the badge code unchanged; judge badged clips by eye on staging.
+- **Head blur** (archive + Jev sheets, `jev_sheet.head_boxes`): 6,734 on-court people matched across models on 4 PGC parts; head boxes from face joints YOLO 99%, free 100%; the free box covers a median 94% of YOLO's, >= 80% for 92.8%, < 50% for 1.1% (74). Viewed 16 of the 74: none uncovers a face; standing players get a tighter box on the same face, people cut off by the frame edge get a box on their head where YOLO's sat on the floor.
+- **Hit finder v1** (`src/hit_finder_v1.json`) from the new `scripts/export_hit_finder.py`, which first rebuilt v0 from YOLO poses identically (same 100 trees, 4,422 rows). v1: 4,448 rows, 2,633 positives, trees match sklearn to 4.4e-16; carries `pose` and `swing_speed` (0.0506), cut 0.6, gap 3.
+- **Pod path end to end** (`hit_finder.find_rallies`, stride 2, torch 2.1, PGC 09-25 10:01 part 2, 6 labelled): YOLO + v0 12 flagged, 4 real, found 4/6 (highlight-worthy 1/2), pose 92 s; free + v1 14 flagged, 5 real, found 5/6 (2/2), pose 84 s. One part.
+
+**Stage 7: staging A/B, free vs YOLO, full pipeline (2026-11-29).** PGC 11-22 10:01Z (18:01 local), 12 five-minute parts, main-stream file, staging camera `pgc-courtA-warmup-test`, replayed twice through the staging console and pods: free (c602ce2, session f0000000-1122-4000-8000-000000000001) and YOLO (exp/staging-yolo-baseline 2d9565c, session ...0002). Both 12/12 parts done, no errors.
+- Rallies flagged: free 150, YOLO 124. Badges 0 and 0. Pose time per part median free 59 s, YOLO 47 s; per part total median 670 vs 580 s (each part on a different cloud card, so noisy).
+- Operator's verdict by eye on the two top 10s: warm-ups free 6/10 (positions 1, 2, 6, 7, 9, 10), YOLO 5/10 (1, 2, 3, 5, 8). The one-clip gap is the 18:08 moment (417 s), cut almost identically in both, called warm-up on the free page and not on the YOLO page. **Read: a tie on quality; both top 10s are ruined by warm-ups the same way.** Labels: `freepose-staging/warmup_labels_1122_1001.jsonl` (scratch).
+
+## 2026-11-29 — Why the two-ball rule missed the 11-22 warm-ups, and a swing-side test (negative)
+
+**Two-ball rule (v2: >= 20 s and >= 2.4 side-jumps/s) fired on 0 of 274 clips** of the stage-7 A/B. Reran k14 on part 1 locally: rates match the pod's within noise (free #1 146 s: pod 1.70, 4K rerun 1.51, 720p crop like the sub-stream 1.38), so neither the calibration/view box nor the 4K replay input explains it. The ball is seen in 46-62% of frames of these warm-ups. On the 20 labelled top-10 clips, warm-ups score 0.91-2.47 and real points 0.30-1.05; on 11-24 real points reached 2.35. **Read:** the single-ball model mostly sticks to one ball, so the side-jump count is a weak, overlapping proxy; no fixed cut works across evenings.
+
+**Swing-side test (operator's option 1).** Idea: one ball forces the hitting side to alternate; two pairs dinking give same-side swings within a second. Pod-equivalent run (view-box crop, 1080p proxy, k14, YOLOX-m + RTMPose-s, hit finder v1) on parts 1, 2, 3, 7, 8, 9, 11; per clip, accepted hits, side alternation of consecutive hits, same-side pairs 0.3-1.0 s apart. Script `freepose-staging/swing/` (scratch).
+
+| | warm-ups (10) | real points (8) |
+|---|---|---|
+| accepted hits per s | 1.41-2.09 | 0.91-1.69 |
+| consecutive hits switching side | 0.43-0.61 | 0.47-0.61 |
+| same-side pairs per min | 41-123 | 8-78 |
+
+Stricter filters (p >= 0.9, ball crosses the net after) leave alternation at 0.35-0.67 for both. **Negative:** the hit finder finds about 1.5 swings/s in real points, more than the real hit rate (inference, not counted by eye), so its single swings are too noisy for a side pattern; it works as rally activity, not as a hit list. Two-ball separation from video needs a detector that sees both balls (ball model retrained with every ball labelled) or a clip classifier trained on warm-up labels.
+
+**Jev counting balls (same day, pre-registered in `freepose-staging/jev2ball/ask_jev.py` before any call): PASS, worth a fresh test.** Same 20 clips; 12 evenly spaced frames each; full-resolution kitchen-area crop of the 2880x1620 main stream (court x -3..23 ft, y ~8..36 ft plus ball height) scaled to 1568 wide, redacted like Jev sheets; jev-1.14.0, one Choice per frame: none / one / two or more pickleballs on the main court. Bar: one threshold on "share of frames answered two or more" flags >= 8/10 warm-ups and <= 1/8 real.
+- Real points: 0 of 96 frames answered "two or more" (0/8 clips). Warm-ups: 13 of 120 frames; 8/10 clips have at least one (8-25% of frames); 2 short ones (17-18 s) have none. The disputed 18:08 clip: 25% and 8% (reads as a warm-up).
+- Threshold "any frame of 12": warm-ups 8/10, real 0/8. 240 calls, median 0.26 s each. Answers overall: none 93, one 130, two+ 17.
+- Three "two or more" frames checked by eye: two balls really visible in each (one may be lying on the court, not in play).
+**Caveats.** 20 clips, threshold read off them; one evening, one court. It used the 4K main stream: production pods for PGC see the 720p sub-stream, where the ball would be ~3-4 px in this crop, so the fresh test must also try the sub-stream resolution. A ball lying on the court during a real point would also read "two".
+
+**Jev two-ball count, fresh test (same day; pre-registered in `freepose-staging/jev2ball/fresh/PREREGISTERED.md` before frames or calls): FAIL, narrowly.** Operator labels from dinkcheck/dinkcheck2 (11-16..24): 17 warm-ups, 28 real points. Method and rule frozen from the 11-22 run (any of 12 frames "two or more" = warm-up). 996 calls, 0 errors.
+
+| | warm-ups flagged | real flagged | bar |
+|---|---|---|---|
+| MAIN (own resolution, 2504 wide) | 9/17 | 2/21 | >= 9 and <= 1: FAIL |
+| SUB (downscaled to the 1112x626 sub-stream box, + 7 native) | 10/17 | 3/28 | >= 9 and <= 1: FAIL |
+
+- The sub-stream did no worse than the main stream, so the pod's 720p input is not the obstacle.
+- Real-point false "two" frames, checked by eye (3 frames): a dead ball lying by the net, a ball in a server's hand, balls off court at the sides. Jev counts every ball in view, not balls in play.
+- Warm-ups: only about half show two balls in any of 12 stills (two balls are seldom both clear at one instant).
+**Read.** Jev sees balls well, but "two balls in view" is not "two balls in play". A next version would ask only about balls in the air, or use pairs of frames. That is fitted after looking at these failures, so it needs fresh labels.
+
+## 2026-11-30 — Warm-ups on 68 fresh labelled clips: live checks, Jev v2, second ball from the heat map
+
+**Data.** 68 rally clips ≥ 15 s from the pod-equivalent pipeline (k14, free pose, hit finder v1): 36 from PGC 11-22/11-23 parts never used before (2 dropped as repeats of an older labelled clip) and 32 from 40 PGC September field-test parts drawn at random (seed 20261130). Labelled blind by the operator from playback: SEPT real 20, warmup_pairs 11, other 1; NOV real 23, warmup_pairs 2, other 9, glued 2. Pre-registration: `/mnt/fast_scratch/pic-vision-scratch/warmup-fresh/PREREGISTERED.md` and `secondball/PREREGISTERED.md`. Caveat for every result: the 11 SEPT warm-ups come from 2 recordings (de3d1953 09-25 08:24 and 11:01).
+
+**1. Live two-ball veto (≥ 20 s and rate ≥ 2.4).** Removes 0 of 13 warm-ups, 0 of 43 real. Rates: warm-ups 0.35–1.43, real 0–1.42; no clip of any length reaches 2.4. It does nothing on fresh footage.
+
+**2. Live Jev guardrail** (console `lib/jev.ts` question verbatim, 6-frame redacted sheets from the review copies; veto = real < 0.4 or kind not_play). Removes warm-ups 6/13, other 8/10, glued 0/2, and real 5/43 (4 of them NOV, called not_play). Counting kind "practice" as a veto too would give warm-ups 8/13, real 6/43 (read off this set).
+
+**3. Jev v2 "balls in flight"** (24 stills per clip, kitchen crop, redacted; rule: any frame "two or more"). Result is INCONCLUSIVE by the bar (13 warm-ups < 15), so descriptive only:
+
+| Arm | Warm-ups flagged | Real flagged | SEPT real | NOV real |
+|---|---|---|---|---|
+| v2 SUB (primary) | 9/13 | 6/43 | 0/20 | 6/23 |
+| v2 MAIN | 8/13 | 5/43 | 0/20 | 5/23 |
+| v1 SUB (baseline, any frame) | 12/13 | 13/43 | 5/20 | 8/23 |
+| v1 MAIN | 13/13 | 11/43 | 6/20 | 5/23 |
+
+Every v2 real flag is a single frame. Even at an adequate count, v2 would fail its real-flag bar (6/43 = 14% > 5%). Read-off lead (not a test): v1 SUB with ≥ 6 of 24 frames "two or more" flags warm-ups 9/13, real 0/43 (warm-up counts 24, 19, 17, 9, 9, 8, 7, 6, 6, 5, 5, 3, 0; real max 5).
+
+**4. Second ball from k14's heat map** (copy of pod_infer writing every blob, heat ≥ 0.2; per clip share of frames with two blobs of peak ≥ P on court, opposite sides of x = 10 ft, ≥ 6 ft apart). LEAD by the pre-registered bar. At P = 0.5 (the production heat threshold): SEPT warm-ups 1.1–8.4%, SEPT real 0–0.7%; NOV warm-ups 2.5% and 0.2%, NOV real 0–1.8% (false pairs on hands and shirts, checked by eye). One threshold (1.75%) flags 11/13 warm-ups and 1/43 real. Dropping spots that don't move across ±10 frames changes almost nothing. The real points from the two warm-up recordings both score 0.
+
+**Read.** The live checks leave about half the warm-ups in. Two cheap signals separate them on this set: k14's second blob and Jev v1's frame count. Both thresholds are read off this set, and the warm-ups come from only 2 sessions. Next step is a fresh labelled set with warm-ups from many sessions (NOV-style footage), with the thresholds frozen first.
+
+## 2026-11-30 — Held-out test of the two warm-up leads: both FAIL
+
+**Setup.** Thresholds frozen before computing (`/mnt/fast_scratch/pic-vision-scratch/warmup-fresh/heldout/PREREGISTERED.md`). Clips: the operator's 11-24 blind labels on production top-10 PGC Court A clips (`dinkcheck`, 2504x1410 box; `dinkcheck2`, 1112x626 box): warm-ups 17, real 28, glued 10, other 24. Neither threshold was picked on them. Bar per lead: warm-ups ≥ 11/17 and real ≤ 1/28.
+
+| Lead | Warm-ups | Real | Glued | Other | Result |
+|---|---|---|---|---|---|
+| A. k14 second ball, share ≥ 1.75% at P = 0.5 | 10/17 | 2/28 | 0/10 | 6/24 | FAIL, narrowly |
+| B. Jev v1, ≥ 6 of 24 stills "two or more" | 0/17 | 0/28 | 0/10 | 16/24 | FAIL |
+
+A: warm-ups 0.62–4.07% (10 of 17 above 1.75%), real 0–1.79% (the two flagged at 1.77% and 1.79%). The signal leans the right way, but the groups overlap. B: November warm-ups show two balls in at most 4 of 24 stills (real at most 3), while today's September warm-ups showed up to 24. The count threshold came from September footage and does not carry to November. Combining A or B adds nothing (10/17, 2/28).
+
+**Read.** Both leads were fitted on 11 September warm-ups from 2 recordings and did not hold on November production clips from many sessions. Per the pre-registration, two-ball detection now goes to the ball-model retrain (every ball labelled). A's direction holds on held-out data, so the second blob is worth keeping as an input to a trained warm-up classifier, not as a rule on its own.
+
+## 2026-11-30 — Warm-up classifier, leave-one-session-out: strong ranking, misses the pre-registered real-point cap
+
+**Setup** (`/mnt/fast_scratch/pic-vision-scratch/warmup-fresh/clf/PREREGISTERED.md`, written before features). 110 labelled clips (35 warm-ups in 10 sessions, 75 real) from 31 sessions: today's 68, the 11-24 dinkcheck/dinkcheck2 79, the staging free arm 9 (other/glued scored only). One pipeline per clip: pod-resolution video, k14 all blobs, free pose every 6th frame, live Jev question on a redacted sheet. 13 features, logistic regression (standardised, C = 1, balanced). Each session held out in turn; threshold set on the training sessions at ≤ 5% of their real points.
+
+| Scorer | Warm-ups flagged | Real flagged |
+|---|---|---|
+| Classifier | 33/35 (94%) | 7/75 (9%) |
+| Lead A alone (second ball) | 26/35 (74%) | 4/75 (5.3%) |
+| Live Jev real score alone | 4/35 (11%) | 4/75 (5.3%) |
+
+By set (classifier): dinkcheck 11/12 vs 1/15 real; dinkcheck2 5/5 vs 3/13; fresh NOV 1/2 vs 2/23; fresh SEPT 11/11 vs 0/20; staging 5/5 vs 1/4. Other 14/34, glued 3/12 (model on all clips). Weights (standardised): second_ball +1.73, duration +1.41, jev_real −1.38, players +1.15, det_share +0.93, two_ball_rate +0.73.
+
+**Verdict by the bar: NOT PROMISING** (real flagged 9% > 5%; the threshold set on training sessions let more real through on unseen ones). Descriptive, threshold read off the pooled held-out scores (not a test): AUC classifier 0.970, lead A 0.941, Jev 0.641; at 1/75 real lost it would catch 27/35 warm-ups, at 3/75 it catches 30/35.
+
+**Read.** Combining signals ranks warm-ups well above real points on unseen sessions; the weak part is where to put the cut. Live Jev adds little as a warm-up signal (11% at 5% real). Caveats: warm-ups come from 10 sessions; duration partly reflects how the 11-24 clips were sampled (≥ 25 s oversampled). Next: freeze the model and a stricter cut, then test on fresh 11-29 parts.
+
+## 2026-12-01 — Frozen warm-up classifier on fresh PGC 11-29: INCONCLUSIVE by the bar, precision far off
+
+**Setup** (pre-registered in `warmup-fresh/t1129/PREREGISTERED.md` before any feature row existed). All 130 parts of PGC Court A 11-29 (main stream 2880x1620, view box crop scaled to 1080 high, pod-equivalent k14 + free pose + hit finder v1); 210 candidate clips ≥ 15 s. Frozen model from `clf/frozen.json` (sha256 e6aeeaea11793b6c, cut 0.79), live Jev question on a redacted sheet per clip. Flagged 13/210. Operator labelled blind: the 13 flagged mixed with 40 random unflagged (seed 20261130), shuffled; 52/53 answered.
+
+| | warm-up pairs | real | glued | other |
+|---|---|---|---|---|
+| Flagged (13) | 4 | 4 | 4 | 1 |
+| Unflagged sample (39 of 197) | 1 | 24 | 8 | 6 |
+
+- Real share of flagged: 4/13 = 31% (bar ≤ 10%).
+- Warm-ups caught: 4 of an estimated 9.1 (4 + 1/39 × 197) = 44% (bar ≥ 60%).
+- Warm-ups labelled: 5 (bar needs ≥ 8).
+
+**Verdict by the bar: INCONCLUSIVE** (5 < 8 warm-ups). Both rates point the wrong way: precision misses by 3x. The two highest scores (12.2, 6.3) are clear warm-ups; below ~3.3 the flags are real or glued rallies. Warm-ups were rare this day (est. ~4% of clips). The 1112x626 resolution follow-up (Note 1) was conditional on a pass and was not run. Do not build. If revisited: a much higher cut (only the top scores), judged on the top-10 reel, and a day with more warm-ups.
+
+## 2026-12-01 — Frozen warm-up classifier at a strict cut (4.0) on 5 days of delivered PGC top-10 clips: FAIL on recall, no real point flagged
+
+**Setup.** Pre-registered in `/mnt/fast_scratch/pic-vision-scratch/warmup-fresh/top10/PREREGISTERED.md`, written before any clip was scored. Model `clf/frozen.json` unchanged (sha256 e6aeeaea11793b6c); only the cut moved, to score > 4.0. Test set: all 356 delivered top-10 rally clips from 41 PGC share pages created 11-25, 11-26, 11-27, 11-28 and 11-30 (Taipei). The delivered file was scaled to 1080 high, CFR 30. Features: k14 multi-blob at heat 0.2, free pose every 6th frame, production `jev_real` / `jev_kind`. Labels: operator, blind and shuffled, 5 buttons. Every flagged clip was labelled, plus 120 unflagged clips drawn with `random.Random(20261201)`. Scripts `top10/features_top10.py`, `top10/select.py`; labels `top10/review/answers.jsonl` (135 of 135).
+
+**Result.**
+
+| | Clips | Warm-up | Real | Glued | Other |
+|---|---|---|---|---|---|
+| Flagged | 15 | 13 | 0 | 0 | 2 |
+| Unflagged, random sample | 120 | 12 | 73 | 4 | 31 |
+
+- Bar 1, cost (real + glued among flagged): **0 of 15 = 0%** (bar ≤ 10%). PASS.
+- Bar 2, recall: 13 of an estimated 47.1 warm-ups (13 + 12/120 × 341) = **28%** (bar ≥ 40%). **FAIL.** The 95% range on the unflagged warm-up share (5.8–16.7%) puts recall at about 19–40%.
+- Bar 3, warm-ups labelled: 25 (bar ≥ 8). Met.
+- The flagged warm-ups score 4.3–16.8. Both "other" flags score 5.7 and 6.8. The two top scores (16.84 on two different shares, 11-28) look like the same footage delivered on two share pages, so there are 12 or 13 distinct warm-ups.
+
+**Verdict by the bar: FAIL** (recall). No real or glued clip was flagged, but the classifier catches only about a quarter of the warm-ups in the top 10. The 1112x626 follow-up was conditional on a pass and was not run.
+
+**Side result: first multi-day measure of what players get (PGC top 10, Jev and the two-ball rule on).** Estimated over the 356 clips (flagged clips counted directly, unflagged ones from the random sample): real 58% (sample 95% range 52–69%), other 25% (19–34%), warm-up 13% (6–17%), glued 3% (1–8%). Leaving out "other" (coaching, ball machine and drills, which the operator says lessons may legitimately contain), 73 of 89 sampled game clips were real (82%). "Other" clusters by day (11-28: 14 of 29 sampled), consistent with lesson bookings. The reels' `rank` field is not the top-10 position (194 of 356 have rank 1), so no top-3 split is given.
+
+## 2026-12-01 — Does a dead ball (no net crossing) mark where glued clips join? NO, the ball track is too sparse
+
+**Question (operator):** a fault (serve or shot into the net / out) should end a rally. Do glued clips show a dead-ball stretch inside them that real clips don't?
+
+**Data:** every labelled glued or real clip that already had a k14 ball track (`warmup-fresh/gluecheck/gaps.py`): clf set (dinkcheck, fresh NOV/SEPT, staging), t1129 review, top10 review. 28 glued, 177 real. Labels from playback. The 11-29 v2 review (still in progress, blind) was NOT used.
+
+**Method:** best ball per frame (conf ≥ 0.5, on court), net crossings as in `clf/features.py`; longest stretch between two crossings inside the clip. Exploratory, no pre-registered bar.
+
+| | n | crossings/s (median) | longest no-crossing gap (median) | gap ≥ 5 s | gap ≥ 6 s |
+|---|---|---|---|---|---|
+| glued | 28 | 0.50 | 6.8 s | 79% | 64% |
+| real | 177 | 0.41 | 4.7 s | 44% | 30% |
+| glued, 20-35 s long | 23 | | 7.8 s | 83% | 74% |
+| real, 20-35 s long | 53 | | 5.9 s | 62% | 47% |
+
+**Read:** real points show 0.41 crossings/s, about one every 2.4 s, where real play crosses every ~1-1.5 s, so the track misses about half the crossings (mostly the far ball). At matched length nearly half the real clips already contain a 6 s "dead" stretch, so cutting at a no-crossing gap would split real points about as often as it fixes glued ones. A fault-end cue from the ball track alone is not usable with today's single-ball k14 track. Options: a better ball track (the venue retrain), or pose cues for the dead ball (players walking back, serve set-up; `hit_finder.serve_setups` already does this) plus ball. Not pursued further.
+
+## 2026-12-01 — Warm-up guard v2 (frozen_v2.json, score > 1.0 AND within 25 min of booking start) on all 88 delivered 11-29 top-10 clips: INCONCLUSIVE (only 5 warm-ups)
+
+Pre-registration: `warmup-fresh/v2/PREREGISTERED.md` (frozen_v2.json sha256 f44fac7a… verified at scoring). Operator labelled all 88, blind, shuffled.
+
+**Labels:** real 45, glued 10, warm-up 5, other 28. The 28 "other" are four shares labelled entirely "other" (07ae012a 10, 546eae2b 10, cfd928fa 7, bc4d5eb4 1), likely lessons; not confirmed as lessons. The 6 game shares: 60 clips = real 45 (75%), glued 10 (17%), warm-up 5 (8%).
+
+| bar | result |
+|---|---|
+| 1. cost ≤ 10% of flagged | 0 of 2 flagged are real/glued (0%) ✔ |
+| 2. recall ≥ 40% of warm-ups | 2 of 5 (40%) ✔ (just) |
+| 3. ≥ 8 warm-ups labelled | 5 ✘ → **INCONCLUSIVE** |
+
+Warm-up scores: 1.51, 1.07 (flagged), 0.01, −0.75, −1.43. All 5 warm-ups in 2 shares (a68e9f1b 3, c367b3e9 2).
+
+**Side check (pre-registered, no bar): production serve check** (`badges.measure` rally.serve). 9 clips had no serve: 7 other, 2 real, 0 warm-ups. 0 of 5 warm-ups lacked a serve. Useless as a warm-up signal: the check counts any fast baseline swing.
+
+**Post hoc, not a test:** all 5 warm-ups start < 5 min into the booking (1 real point does too); < 10 min: 5 warm-up, 4 real, 1 glued, 1 other. Matches training (24/25 top-10 warm-ups within 24 min). Next: pool 11-29 with 12-01/12-02 fresh top 10 to reach ≥ 8 warm-ups; a "first ~5 min of booking" rule must be pre-registered and tested on fresh days, not chosen here.
+
+## 2026-12-01 — Early-session down-weight / cap, re-ranked on 11-29 with replacements labelled: every variant helps; weight x0.7 chosen
+
+Pre-registration: `warmup-fresh/sim/PREREGISTERED.md`. Production top 10 = 10 highest-score unvetoed rally clips per share (441/444 delivered match 11-25..11-30). The score rewards long continuous exchanges, which is why warm-ups and coaching drills rank high. `sim/sim.py` re-ranks 11-29 (all 88 delivered labelled) under 7 variants; the 28 clips entering under any variant were labelled blind by the operator: real 22, other 6, 0 warm-ups. Operator: "other" on 11-29 is basically coaching (the 4 all-other shares 07ae012a, 546eae2b, bc4d5eb4, cfd928fa = lessons).
+
+| variant (EARLY = first 25 min of the recording session) | real | warm-up | glued | other |
+|---|---|---|---|---|
+| delivered | 45 | 5 | 10 | 28 |
+| score x0.5 at 0 min -> x1 at 25 min | 52 | 0 | 8 | 28 |
+| **score x0.7 -> x1 at 25 min (chosen)** | **52** | **0** | **8** | 28 |
+| score x0.85 | 51 | 1 | 8 | 28 |
+| cap 0 clips from first 25 min | 52 | 0 | 8 | 28 |
+| cap 1 | 51 | 1 | 8 | 28 |
+| cap 2 | 50 | 2 | 8 | 28 |
+| cap 3 | 47 | 4 | 9 | 28 |
+
+Rule: most warm-ups removed with real drop ≤ 2 and warm-up+glued not rising; ties -> gentler. x0.5, x0.7 and cap 0 tie (5/5 removed, real +7); x0.7 is the gentlest. Lesson shares unchanged (other stays 28).
+
+**Back-to-back sessions (checked for the operator's "recording is per session" point):** prod has no booking link (recording_sessions.booking_id null for all 61 shares 11-25..11-30). Shares starting within 10 min of the previous one on the same camera: 31 of 48 labelled shares, holding 24 of 30 labelled warm-ups (7 shares) vs 6 warm-ups in 17 shares after a break. So each hourly session usually brings a new group with its own warm-up: weighting the start of every session, not only the first of a "booking", is right on this data.
+
+Caveat: one day, 5 warm-ups in 2 shares. This picks a variant; it does not prove it. Next: pre-registered fresh test of x0.7 on 12-01/12-02 top 10 (delivered + entrants labelled).
+
+## 2026-12-01 — Glued clips: a missed serve set-up inside the clip? NOT PROMISING
+
+Pre-registration: `warmup-fresh/gluecheck/PREREGISTERED.md`. Question: do glued clips (two rallies in one clip) contain a serve set-up that production's `serve_setups` cut missed, which a looser rule would catch? 260 labelled clips (38 glued, 222 real) from clf, t1129, top10 and v2 sets. Free pose (yolox_m + rtmpose_s) every 3rd frame, feet mapped to court; k14 ball crossings. "Reset" = an interior stretch (3 s after start to 2 s before end) where someone is at y ≤ near AND someone at y ≥ far, held ≥ hold s, with no net crossing.
+
+| variant | glued with a reset | real with a reset |
+|---|---|---|
+| **PRIMARY (3 ft, 41 ft, 1.0 s)** | **5/38 (13%)** | **59/222 (27%)** |
+| production rule (1 ft, 43 ft, 2.0 s), descriptive | 1/38 (3%) | 24/222 (11%) |
+| 5 ft variant, descriptive | 4/38 (11%) | 63/222 (28%) |
+
+Bar: glued ≥ 50% AND real ≤ 10%. **NOT PROMISING**: real clips show a "reset" twice as often as glued ones.
+
+Why (descriptive): someone stands near a baseline most of the time anyway. Median per clip, share of pose samples with someone at y ≤ 3 / y ≥ 41 / both: real 64% / 92% / 55%, glued 71% / 91% / 65%. Free pose sees a median 6.5-6.9 people per frame inside the court gate (-3..47 ft), so far-side people beyond the baseline (next court, waiting players) fill the far zone. Production's 1 ft / 2 s rule is not missing glued joins because it is too strict; the position test does not separate a serve set-up from rally play or bystanders. Also dead-ball gaps from the ball track did not separate (entry above), so neither positions nor ball gaps alone find the join.
+
+Caveats: free pose, not production's YOLOv8n-pose + far tile; "glued" labels don't mark where the join is. Next candidates, untested: restrict to the 4 nearest-to-court players (track-based), or a server-stillness + ball-toss cue; or accept glued clips and trim the clip end instead.
+
+## 2026-12-01 — Serve cue from arms + feet (still at baseline, then swing): NOT PROMISING
+
+Pre-registration: `warmup-fresh/servecue/PREREGISTERED.md`. Goal: mark serve moments by pose, to find the missed second serve in glued clips. 71 operator-labelled real clips with raw footage (fresh NOV 43, t1129 28). Free pose (yolox_m + rtmpose_s, far tile) every 2nd frame from clip start - 3 s. SERVE window = clip start - 3 s .. + 1.5 s; MID window = 4.5 s centred in the clip (all 71 clips >= 10.5 s). Signature = a tracked person at a baseline (y <= 3 or >= 41), feet within 1 ft and wrists < 0.25 torso per sample for >= 0.6 s, then a wrist move >= 1 torso within 6 frames, within 1.5 s.
+
+| window | signature | still only | raised hand (descriptive) | signature near / far side |
+|---|---|---|---|---|
+| SERVE (n=71) | **48 (68%)** | 67 (94%) | 20 (28%) | 38 / 20 |
+| MID (n=71) | **26 (37%)** | 41 (58%) | 8 (11%) | 21 / 7 |
+
+Bar: SERVE >= 60% AND MID <= 10%. **NOT PROMISING** (MID 37%).
+
+Post hoc, not a test (baseline zone tightened): zone y -2..3 / 41..46: SERVE 19/71, MID 18/71; zone 0..3 / 41..44: SERVE 8/71, MID 13/71. Most serve-window hits come from people standing well behind the baseline (servers and returners stand deep), but tightening the zone removes serve hits faster than mid-rally ones, so the serve-side lead is mostly "someone deep and still, then swings" — which also happens on deep returns and to bystanders. Raised hand is more common before serves (28% vs 11%) but too rare to use. Pose-only serve detection, as built here, cannot place the glued join. Not pursued further without better player identity (4-player tracking) or ball contact near the server.
+
+## 2026-12-02 — Fresh test of early-session weight x0.7, 12-01 labelled: NOT YET SCORED (5 of 8 warm-ups needed)
+
+Pre-registration: `warmup-fresh/fresh1201/PREREGISTERED.md`. 12-01 PGC: 6 shares with unvetoed rallies (one is a 00:xx 12-02 share, 4 min); delivered = raw-score top 10 in 56/56. 73 clips labelled blind (56 delivered + 17 entrants): real 49, other 17, warm-up 5, glued 2. Lesson shares (>= 6 delivered "other"): 27e1fd5f, 2c661da7.
+
+Sample rule says score only at >= 8 delivered warm-ups; 12-01 holds 5, so 12-02 is added before any verdict. Interim tally, recorded now so it can't be re-read later:
+
+| game shares (4) | real | warm-up | glued |
+|---|---|---|---|
+| delivered | 30 | 5 | 1 |
+| x0.7 top 10 | 34 | 2 | 0 |
+
+All 5 warm-ups sit in one share (1d0701f2: 5 -> 2). Lesson shares: 27e1fd5f real 2 -> 5, 2c661da7 real 3 -> 1 (no bar).
+
+**12-02 added (labelled 12-03, `warmup-fresh/fresh1202`, same procedure).** 3 new game shares (a 4th was the 00:xx share already in the 12-01 set); 34 clips labelled blind: real 31, glued 3, **warm-up 0**. Under x0.7: 4 clips swap places, real 27 -> 27, glued 3 -> 3, nothing else changes. Running total still 5 delivered warm-ups (bar needs >= 8), so still NOT SCORED; 12-03 is added once the day ends. Pooled interim, game shares (7): delivered real 57 / warm-up 5 / glued 4 -> x0.7 real 61 / warm-up 2 / glued 3.
+
+## 2026-12-02 — Does the archive blur change ball tracking and pose? FAIL (blurred copies unusable as detector test input)
+
+Pre-registration: `warmup-fresh/blurtest/PREREGISTERED.md`. 2 raw PGC 12-02 parts (84d5275d, 144b46dd; 1112x626, 30 fps, 3.4 Mbit/s), copied from this workstation's own production jobs. Blurred = origin/main `redact_video` with the poses production stashes (hit-finder whole frame + far close-up), libx264 crf 26 (the CPU path; 0.5 Mbit/s). Control = same raw re-encoded at crf 26, no blur. All three through the origin/main production path (k14 at 0.5, adaptive threshold, detect_candidates, hit finder with YOLOv8n-pose).
+
+| | raw | compression only | blurred (archive) |
+|---|---|---|---|
+| ball frames detected | 7,183 | 6,961 (-3%) | 4,871 (-32%) |
+| hit-finder rallies | 15 | 5 | **0** |
+| far-side people per frame (whole-frame pose) | 0.125 | | 0.038 (-70%) |
+| far close-up people per frame | 1.96 | | 1.10 (-44%) |
+| shared ball detections within 5 px | | | 93% |
+
+Bar (ball within 3%, far people within 10%, >= 90% rallies kept): **FAIL** on every line. Seen on frames: the head blur box covers a raised paddle on near players, and far players are blurred as whole bodies, so swings vanish. Compression alone costs little ball (-3%) but already drops the hit finder from 15 to 5 rallies: it is fragile to bitrate as well.
+
+Consequences: (1) the NAS blurred archive cannot stand in for raw footage in detector A/B tests; (2) it is weak training data for the ball model exactly where the ball is hardest (near paddles and far players); (3) the hit finder's sensitivity to compression is worth knowing for any lower-bitrate input. Two parts only: the direction is not in doubt, the exact sizes are.
+
+## 2026-12-03 — Free pose vs YOLO on fresh raw PGC 12-02: FAIL on the swing bar (free finds MORE, not fewer)
+
+Pre-registration: `warmup-fresh/freevsyolo/PREREGISTERED.md`. 3 raw PGC 12-02 parts (84d5275d, 144b46dd, 17982e8e; captured from this workstation's production jobs). One k14 ball track per part shared by both arms; feat/free-pose-model 16aa161 for both, only pose model + hit-finder file differ (as `pod_driver.POSE`). GPU idle, arm order alternated.
+
+| | YOLO + v0 (production) | free + v1 | bar | |
+|---|---|---|---|---|
+| hit-finder rallies | 27 | 41 (152%) | free >= 85% of YOLO | pass |
+| YOLO rallies matched by free (IoU >= 0.5) | | 22 / 27 (81%) | >= 80% | pass |
+| swing candidates | 783 | 912 (+16.5%) | within +/-15% | **FAIL** |
+| find_rallies time (3 parts) | 138 s | 95 s (0.69x) | <= 1.2x | pass |
+
+Accepted swings: 474 vs 629 (+33%). Free adds 19 rallies YOLO doesn't have and misses 5 of YOLO's. The YOLO arm reproduces the blur test's raw run on the two shared parts (6 + 9 = 15 rallies).
+
+**Verdict by the pre-registered bar: FAIL** (swing count +16.5% vs +/-15%). The miss is in the "finds more" direction, so not the quality drop the bar was mainly built to catch, but the bar is two-sided on purpose: a different swing count means different rallies reach the top 10, and nobody knows yet whether the 19 extra rallies are real points or warm-ups/noise. No labels in this test. Next (not yet run): label the 24 disagreements (19 free-only, 5 YOLO-only) blind from the raw parts before staging.
+
+## 2026-12-03 — Glued clips: 4-player tracking (Kalman + Hungarian) finds the reset? NOT PROMISING (glued 18%, real 15%)
+
+Pre-registration: `warmup-fresh/track4/PREREGISTERED.md`; code `warmup-fresh/track4/track4.py` (4 unit tests pass: identity through a crossing, a 0.7 s gap bridged, a courtside bystander excluded, still serve set-up vs moving rally). Data: the 12-01 glued-check foot positions (38 glued + 222 real labelled PGC clips, free pose, 10 samples/s, court ft) and the same k14 crossings. Tracker: constant-velocity Kalman per person, Hungarian assignment, gate 4 ft, 1 s coast; the 4 players = per side the 2 tracks longest inside the court. Rule: >= 1 s interior stretch, >= 3 of the 4 seen, all still (< 2 ft/s), one at a baseline and one deep on the other side, no ball crossing.
+
+| rule | glued with a reset | real with a reset |
+|---|---|---|
+| 4 tracked players (primary) | 7 / 38 (18%) | 33 / 222 (15%) |
+| same positions, all detections, no tracking | 12 / 38 (32%) | 89 / 222 (40%) |
+
+Bar: glued >= 50% AND real <= 10%. **NOT PROMISING.** Tracking does what it was meant to do on the false side (real clips with a "reset" 40% -> 15%: bystanders and waiting players are removed), but it finds the true reset in only 18% of glued clips.
+
+Why (post hoc, measured on the same samples): the pose layer doesn't see the players often enough. All 4 players were seen together in a median 24% of the interior time; 2+ people on the near half in 63% of samples, on the far half in 44%, none on the far half in 20%. A 1 s coast can't bridge that, and the rule needs >= 3 of 4 seen and still for a full second. So the next limit for glued clips is player detection (especially far side, every frame rather than every 3rd), not the tracker or the rule. Not tuned further on these clips.
+
+## 2026-12-04 — Free vs YOLO follow-up: the 24 disagreement rallies are all real -> PASS
+
+Pre-registration: `warmup-fresh/freevsyolo/PREREGISTERED_labels.md` (written before any clip was cut). Items: every rally only one model found on the 3 raw 12-02 parts above, 19 free-only + 5 YOLO-only. Clip = rally start - 3 s to rally end. Operator labelled blind, shuffled (seed 1204), page "Pose check 1"; nothing on the page named the model.
+
+| | clips | real | warm-up | glued | other/unsure |
+|---|---|---|---|---|---|
+| free-only | 19 | 19 (100%) | 0 | 0 | 0 |
+| YOLO-only | 5 | 5 (100%) | 0 | 0 | 0 |
+
+Bar: free-only real >= 50% AND free-only warm-up share <= YOLO-only + 10 points. **PASS.** The +16.5% swing count of the free model is more real play found, not noise: on these 3 parts free finds 19 real points YOLO misses and misses 5 YOLO finds. Operator note: on some clips the start is too late or the end too early, but the play is a real point. Boundaries were not scored here (the labels say "is it a point", not "is it cut right"); a free-model boundary check would need its own test. 24 clips from one night at one venue: this says "the extras are not junk", nothing finer.
+
+Next: free model to staging (rebase on main with the archive-on-fallback fix, model files in production R2 first).
+
+## 2026-12-04 — Free vs YOLO, second look on older PGC days (11-22, 11-23, 11-29): FAIL on "real points lost"
+
+Pre-registration: `warmup-fresh/freevsyolo2/PREREGISTERED.md` (written before parts were picked or run). 12 random 5-min PGC parts (4 per day, 09:00-23:00, seed 1205), none used to build or tune the free model. Raw main stream scaled to 1280x720 + production's 1112x626 crop (production uses the sub-stream; framing checked identical to 12-02, 12-02 calib reused). Shared k14 track, arm order alternated, feat/free-pose-model. Operator labelled the 61 disagreement clips blind ("Pose check 2").
+
+Rallies: YOLO 71, free 96, 53 matched at IoU >= 0.5 (75% of YOLO's). 3 parts empty for both.
+
+| | clips | real | other | warm-up |
+|---|---|---|---|---|
+| free-only | 43 | 34 (79%) | 9 | 0 |
+| YOLO-only | 18 | 14 (78%) | 4 | 0 |
+
+| bar | result | |
+|---|---|---|
+| free-only real >= 70% | 79% | pass |
+| free-only warm-up <= YOLO-only + 10 pts | 0% vs 0% | pass |
+| YOLO-only real <= 25% of free-only real | 14 vs limit 8.5 | **FAIL** |
+
+**Verdict: FAIL, no staging.** Free finds 34 real points YOLO misses and misses 14 real points YOLO finds (net +20 real, but it loses real points, unlike 12-02's 5/5). By day, YOLO-only real: 11-22 10, 11-23 0, 11-29 4. Post hoc (not a verdict): of the 14 YOLO-only real points, free covers at least half of 4 (cut differently), part of 2, none of 8; of the 34 free-only real, YOLO covers none of 26. Operator labelling rules: partial point = real, dead time only = other. Note the 25% bar was set strict on purpose; it is a "does it lose points" guard, not a "net better" test. Pooled with 12-02: free-only real 53/62, YOLO-only real 19/23.
+
+## 2026-12-04 — Pose check 3: the no-overlap disagreements re-labelled as whole points: free still loses whole points
+
+Pre-registration: `warmup-fresh/freevsyolo2/recheck/PREREGISTERED.md` (after Pose check 2's FAIL, before re-labelling; a failed-serve note was added when 29 of 34 were answered, operator told to revisit). Items: the 34 Pose check 2 "real" clips with no overlap at all with the other model (8 YOLO-only, 26 free-only), new ids, blind. Sharper buttons: whole point / part of a point / 2+ points / not a point / can't tell.
+
+| | clips | whole point | part | not a point |
+|---|---|---|---|---|
+| YOLO-only | 8 | 7 | 0 | 1 |
+| free-only | 26 | 15 | 6 | 5 |
+
+Lost whole points 7 vs found 15 (limit 25% = 3.75): **FAIL**. The loose "real" definition was not the cause: YOLO's extra clips are whole points 7 of 8. Free still nets +8 whole points on these 12 parts but drops 7 that YOLO catches; 5 of the 7 come from two 11-22 evening parts (20:11 x3, 19:26 x2). Next: find why free misses them (pose coverage vs swing threshold) before any staging.
+
+### 2026-12-04 Pose check 3 follow-up: rally scores of the lost and extra rallies (post hoc, not pre-registered)
+
+Scored every rally from both pipelines on the 12 Nov parts with the production 0-100 score (`src/select.py` `score_segments`; ball track only, no pose). Script: scratch `warmup-fresh/freevsyolo2/scores.py`, `score_report.py`. Top 10 pooled per day (4 parts each), a proxy for a session's top 10.
+
+| Day | YOLO top 10 | Free top 10 |
+|---|---|---|
+| 11-22 | 8 found by both, 2 YOLO-only whole points (74, 70) | 10 found by both |
+| 11-23 (quiet, only 2 / 5 rallies) | 1 both, 1 not a point | 1 both, 4 not a point |
+| 11-29 | 9 both, 1 YOLO-only real | 9 both, 1 free-only real |
+
+- The 7 lost whole points score 43-74 (median 54). Only 2 would reach their day's top 10 (both p01, 11-22 20:11). The other 5 rank 13th-32nd.
+- Rallies found by both: median 59 (YOLO) vs 61 (free).
+- Caveat: rallies found by both were never labelled, so a top 10 made of them is not proven clean.
+
+### 2026-12-04 Far-side players: true recall of both pose models (operator count) - free 98.6%, YOLO 97.2%
+
+Pre-registered in scratch `warmup-fresh/farcount/PREREGISTERED.md` before any frame was picked. 86 frames of play (ball-track only, seed 1209; 100 planned, quiet parts had too few) from the 12 November parts of Pose check 2, production input 1112x626. Operator counted the main court's far-side players, blind (whole frame + production's far close-up). Models: each one's far-half on-court people as `hit_finder.people_per_frame` keeps them (close-up pass), production settings, GPU fp16. Scripts `pick.py`, `models.py`, `score.py`.
+
+| | YOLO + v0 (production) | free (YOLOX-m/s + RTMPose-s) |
+|---|---|---|
+| far players found (of 144 counted) | 140 (97.2%) | **142 (98.6%)** |
+| extra people per frame | 0.08 | 0.07 |
+| frames with the exact count | 75 / 86 | 79 / 86 |
+
+Operator: 60 frames with 2 far players, 24 with 1, 2 with 0. The models differ on only 6 frames (3 each way).
+
+Decision (pre-registered): free recall >= 95% -> far-side detection is not the problem; methods 1-2 (lower DET_CONF, larger close-up input) dropped. So the free model's lost points (Pose check 3) are not explained by unseen far players; next suspects are swing reading (wrists during fast swings) and hit_finder_v1's cut. Caveat: recall is by count per frame, not matched person by person, so a false person could hide a miss in the same frame (extras are 0.07-0.08 per frame, so at most a few).
+
+## 2026-12-04 — Top-10 check: free vs YOLO top 10s on 6 fresh sessions (operator labels) - FAIL, but mostly lesson hours
+
+Pre-registration: scratch `warmup-fresh/top10pose/PREREGISTERED.md` (written before the run). 6 one-hour PGC sessions (72 parts), 2 each from 11-22, 11-23, 11-29, picked at random from venue hours (seed 1207). Production path for both models; per session, every rally scored with `score_segments`, the two-ball veto applied, top 10 kept (Jev and badges not simulated). Union of both top 10s labelled blind: 103 clips, 11 shared (IoU >= 0.9). Scripts `run.py`, `top10.py`, `score.py`; result `result.json`.
+
+| | top-10 clips | whole point | part | 2+ points | not a point |
+|---|---|---|---|---|---|
+| YOLO + v0 (production) | 55 | 5 | 1 | 1 | 48 |
+| free + v1 | 59 | 3 | 0 | 2 | 54 |
+
+Bar: W_free >= W_yolo - 3 (3 >= 2, met) and N_free <= N_yolo + 3 (54 > 51, missed). **Verdict: FAIL.**
+
+By session, whole points (YOLO / free): only s1 (11-22 18:01) had real play: 5 / 3, plus 2+ points 1 / 2, not a point 4 / 5. The other 5 sessions: every top-10 clip of both models was "not a point". The extra non-points come from s3 (11-23 21:00): YOLO found only 5 rallies there, free 9, all not a point.
+
+Why so few points: stills of the top clip per session (mine, from the served clips) show a coach with ball baskets on court in s4 and s5 and a single player drilling in s2, so most sampled hours were lessons or drills, which no top 10 can fill with points. Picking sessions at random by clock time was a design flaw: the test mostly measured "how many clips does each model make from a lesson" (free makes more). What it says about points rests on one session. Lesson: pick test sessions that contain play (e.g. by Jev real rate) before labelling.
+
+## 2026-12-04 — Top-10 check 2, play hours only: free loses 5 whole points (limit 3) - FAIL, mostly by gluing two points
+
+Pre-registration: scratch `warmup-fresh/top10play/PREREGISTERED.md` (before the run). After check 1 drew 5 coaching hours of 6, the operator said "we should exclude coaching hours". Filter: a session counts as play if >= 50% of its production rallies have jev_real >= 0.5 (matched the operator's labels on all 6 sessions of check 1). 5 new play sessions (11-22 13:01, 11-23 18:00 and 19:00, 11-29 19:01 and 20:03 venue time) plus check 1's play session (11-22 18:01, labels reused). Same path, scoring, veto and blind labelling as check 1. 87 new clips (13 shared). Scripts `pick.py`, `run.py`, `top10.py`, `score.py`; `result.json`.
+
+| | top-10 clips | whole point | 2+ points | not a point |
+|---|---|---|---|---|
+| YOLO + v0 (production) | 60 | 49 | 3 | 8 |
+| free + v1 | 60 | 44 | 7 | 9 |
+
+Bar: W_free >= W_yolo - 3 (44 < 46, missed); N_free <= N_yolo + 3 (9 <= 11, met). **Verdict: FAIL.** Without the reused session the 5 new ones alone give 41 vs 44 (would pass at the limit); the pre-registered set includes it.
+
+Where the gap is: free's top 10s have as many clips with a point in them (whole + 2+: 51 vs 52) but more clips holding two points glued together (7 vs 3; 4 of the 5 multi clips only one model picked are free's). Glued clips are longer (median 26.7 s vs 16.5 s for whole points). So free's loss in the top 10 is mainly that v1 ends rallies late or bridges the dead time between points, not that it misses points. Operator note while labelling: "some ended too late (maybe during dead time people throw ball or air-swing)" (both models; not counted per clip).
+
+Not-a-point is close (9 vs 8), so the coaching-hour excess of check 1 does not carry to play hours.
+
+## 2026-12-05 — Point timing: where top-10 clips start and end vs the real point (operator marks)
+
+Why: top-10 check 2 failed the free model mainly on glued points, and the operator saw clips ending "too late (dead-time throws / air-swings)". Plan written before reading any mark: scratch `warmup-fresh/top10play/timing/PLAN.md`. Operator marked serve contact (S) and point over (E) on all 81 whole/glued clips of check 2, padded 3 s each side, blind (78 complete points in 38 parts). Rallies rebuilt offline from cached poses (`poses/`, verified to reproduce the run exactly). Scripts `timing/truth.py`, `sweep2.py`, `rules2.py`, `../chains.py`, `../dump.py`.
+
+Today's pipelines, all 78 points:
+
+| | glued to another point | clip starts after the serve | clip ends before the point is over | no clip | end after point over: median / 75th pct |
+|---|---|---|---|---|---|
+| YOLO + v0 (production) | 5 | **25** | 10 | 5 | 1.7 s / 3.9 s |
+| free + v1 | 12 | 13 | 10 | 0 | 2.4 s / 5.5 s |
+
+- Production starts after the serve on 32% of points (most by 0.5-3.6 s): a bigger flaw than the late ending.
+- Cause of glued points and long tails, seen in the hit chains: swings accepted with p 0.8-0.99 while the ball is barely tracked (ball_near 2-4 detections in +-0.5 s; real hits 10-30) between points, i.e. air-swings and walking. Each keeps the chain alive (gap 3 s), and dead-time tap-backs over the net keep the 6 s no-crossing split from firing (between-point crossing gaps were 3.7-4.9 s).
+
+Pre-planned rule search (dev s0-s2, one test on s3-s4): drop accepted hits with ball_near < 6, end pad +1 s. Dev: YOLO glued 3 -> 0 with no extra cuts. Test: YOLO glued 2 -> 0, end 75th pct 5.5 -> 4.2 s, but cut/missed 12 -> 15 (limit +1); free glued 6 -> 0, cut/missed 7 -> 13. **Does not pass the plan's bar on test.** CROSS_GAP 4-5 s and "needs a crossing" did not help.
+
+Post hoc (seen after the test, not a verdict): adding a 1.5 s earlier start fixes most missed serves. YOLO with ball_near >= 6, start -1.5 s, end +1 s on all 78 points: glued 5 -> 1, serve cut 25 -> 12, end 75th pct 3.9 -> 2.8 s, but no clip 5 -> 9. Free: glued 12 -> 3, serve cut 13 -> 7, no clip 0 -> 3. Next: a fresh blind top-10 check on unused play hours before any staging.
+
+## 2026-12-05 — Serve detector v0 (exploratory): 64% of serves at 81% precision - misses its bar
+
+Plan: scratch `warmup-fresh/serve/PLAN.md` (before building; one amendment after v0, stated there). Operator wants a serve finder first.
+Finding that motivated it: on the 86 operator-marked serves, production's swing picker has a candidate at 62 and accepts 46 as hits; serve set-ups fire on 12. A net crossing follows 85/86 serves within 2.3 s.
+
+Detector: one row per net crossing inside the marked clips (1,287 crossings, 84 serve crossings), features from crossings, YOLO poses (positions at both baselines, stillness, server wrist motion), production hits and the ball track; HistGradientBoosting, leave-one-session-out (out-of-fold).
+
+| | serves found | precision |
+|---|---|---|
+| v0 (after 2 feature bugs fixed + label window -0.6 s) | 73% | 73% |
+| + server motion, players resetting, ball near server | 64% | 80% |
+| + time since last real hit | 64% | 81% |
+| "quiet >= 2.5 s before the crossing" | 70% | 39% |
+| production: deep accepted hit before the crossing | 43% | 8% |
+
+Bar 80/80: **missed**. Learning curve flat after 2-3 sessions (average precision 0.69-0.71), so features, not label count, limit it. Missed serves mostly follow a crossing 0.1-2.4 s earlier (ball tapped back to the server). Serve time error when found: median 0.37 s.
+
+In the rally builder (exploratory, all 78 timed points, YOLO + v0; detected serves split chains and set the start):
+
+| | glued | serve cut | end cut | no clip | end late 75th pct |
+|---|---|---|---|---|---|
+| today | 5 | 25 | 10 | 5 | 3.9 s |
+| check 3 B (ball >= 6, start -1.5, end +1) | 1 | 12 | 8 | 9 | 2.8 s |
+| detector p >= 0.5 alone | 6 | 15 | 10 | 6 | 3.9 s |
+| detector p >= 0.5 + B | 2 | 7 | 9 | 10 | 2.8 s |
+
+The detector adds 5 fewer serve cuts on top of B, not enough to build on yet; the ball rule's cost (no clip 5 -> 9-10) is the main risk, which check 3 measures.
+
+## 2026-12-05 — Top-10 check 3: production + clip-boundary rule gives 50 whole points vs 40 - PASS
+
+Pre-registration: scratch `warmup-fresh/top10rule/PREREGISTERED.md` (before the run; encoder note added before any result). A = production (YOLOv8n-pose + hit_finder_v0); B = A + drop accepted hits with ball_near < 6 before chaining, start 1.5 s earlier, end 1.0 s later. Same poses. 6 play hours never used before (11-22 11:01, 12:01, 14:01, 15:01; 11-29 18:01, 19:03 venue time). 110 blind clips (10 shared). Parts converted with libx264 crf 20 (driver update broke NVENC; production's own fallback).
+
+| | top-10 clips | whole point | part of a point | 2+ points glued | not a point |
+|---|---|---|---|---|---|
+| A (production) | 60 | 40 | 1 | 11 | 8 |
+| B (rule) | 60 | **50** | 1 | 2 | 7 |
+
+Bar W_B >= W_A + 3 (50 >= 43) and N_B <= N_A + 2 (7 <= 10): **PASS**. By session, whole points A / B: 7/7, 10/9, 5/8, 6/10, 4/6, 8/10 (better or equal in 5 of 6). The gain comes from glued clips (11 -> 2) becoming single whole points. Next: implement in `src/hit_finder.py` on a branch, then staging.
+
+## 2026-12-05 — CORRECTION: the 12-04/12-05 top-10 checks and the point-timing study scored clips without production's 3 s lead-in
+
+Production cuts each top-10 clip from `rally start - 3.0 s` to `rally end + 0 s` (`scripts/top_rallies_reel.py` PAD_SEC = 3.0, END_PAD_SEC = 0.0, via `src/render.py` cut_clips). Every clip in top-10 checks 1-3, the point-timing marks' "today" rows and the serve detector's builder test used the hit finder's span (first hit - 0.5 s, last hit + 1.5 s) with no lead-in. Ends were production-correct; starts were 3 s later than players see.
+
+Re-scored on the 78 timed points with the 3 s lead-in (YOLO + v0):
+
+| | glued | serve cut | end cut | no clip | end late 75th pct |
+|---|---|---|---|---|---|
+| as players see it today | 11 | 5 | 10 | 4 | 3.9 s |
+| ball_near >= 6, end +1 s, lead-in 3 s | 3 | 4 | 8 | 9 | 2.8 s |
+
+So: "production starts after the serve on 32% of points" (12-05 entry above) is wrong for what players see: it is 5/78 (6%). The serve detector's main motivation (missed serve starts) mostly disappears. Glued points are real and larger with the lead-in (11/78). The ball rule still removes most of them; its cost is 5 more points with no clip.
+
+Check 3's PASS compared A without lead-in against B with a 1.5 s lead-in. Its gain was glued clips 11 -> 2, a chain property the lead-in does not create, but the labelled clips were not production-shaped. Free vs YOLO checks 1-2 compared both arms on the same unpadded footing, so their verdicts stand as comparisons, not as "what players see".
+
+## 2026-12-05 — Top-10 check 3b (production-shaped clips): ball rule gives 53 whole points vs 42 - PASS
+
+Pre-registration: scratch `warmup-fresh/top10rule/prod/PREREGISTERED.md`. Same top-10 picks as check 3, re-cut as production delivers them (rally start - 3 s to rally end; B also + 1 s at the end), new ids, shuffled (seed 1215), 119 clips, operator blind.
+
+| | whole point | 2+ points glued | not a point |
+|---|---|---|---|
+| A (production) | 42 | 12 | 6 |
+| B (ball_near >= 6 before chaining, end + 1 s) | **53** | 3 | 4 |
+
+Bar W_B >= W_A + 3 (53 >= 45) and N_B <= N_A + 2 (4 <= 8): **PASS**. By session, whole points A / B: 8/8, 10/10, 6/9, 7/10, 3/6, 8/10 (never worse). Matches check 3 (50 vs 40) and the timing re-score (glued 11 -> 3). Next: implement in `src/hit_finder.py`, staging.
+
+## 2026-12-05 — Top-10 check 4: free pose model + ball rule vs YOLO + ball rule - PASS (51 vs 53 whole points)
+
+Pre-registration: scratch `warmup-fresh/top10free/PREREGISTERED.md` (before the run). Both arms with the ball rule of fix/hit-finder-ball-near (applied in the test script; its YOLO arm reproduces check 3's B exactly on 2 parts). Y = YOLOv8n-pose + hit_finder_v0; F = YOLOX-m/s + RTMPose-s + hit_finder_v1. Check 3's 6 play hours, production-shaped clips (start - 3 s), 106 blind clips (14 shared), operator labels; failed serve alone = not a point.
+
+| | whole point | 2+ points | not a point |
+|---|---|---|---|
+| Y (YOLO + rule) | 53 | 2 | 5 |
+| F (free + rule) | 51 | 4 | 5 |
+
+Bar W_F >= W_Y - 3 (51 >= 50) and N_F <= N_Y + 3 (5 <= 8): **PASS**. By session whole points Y / F: 7/8, 10/10, 10/9, 10/10, 6/5, 10/9. First pass for the Apache-2.0 pose path; the rule removed the gluing that failed check 2 (free glued 7 -> 4 of 60). Caveat: these 6 hours were already used once (check 3, testing the rule on YOLO); a confirmation on fresh recordings is still needed before production.
+
+Warm-up follow-up (post hoc, operator: treat every "not a point" here as a warm-up): the early-session down-weight (score x 0.7 at 0 min rising to x1 at 25 min, `warmup-fresh/sim/`) would remove the 5 early ones (11-29 18:01 hour, 3-5 min in) from both arms' top 10s, but not the 4-5 at 27-31 min in the 11-22 11:01 hour (past its 25 min window). Replacement clips are unlabelled.
+
+## 2026-12-05 — Early-session down-weight x0.7, fresh days 12-01..12-04: sample never reached (5 warm-ups), all bars met on what there is
+
+Pre-registration: scratch `warmup-fresh/fresh1201/PREREGISTERED.md` (2026-12-02): score once delivered top 10s hold >= 8 warm-ups, adding whole PGC days. Operator labelled 12-01 (73 clips), 12-02 (34), 12-03 (80), 12-04 (60), blind. Delivered warm-ups: 5, all on 12-01 (12-02..12-04: 0). Sample rule not met; not a verdict.
+
+Game shares (lesson shares = >= 6 "other" delivered, excluded):
+
+| | warm-up | real | glued | other |
+|---|---|---|---|---|
+| delivered (production) | 5 | 133 | 5 | 3 |
+| top 10 under x0.7 | 2 | 139 | 4 | 1 |
+
+Each bar met on these numbers (warm-ups -60%, real +6, warm-up + glued 10 -> 6). Lesson shares: real 9 -> 15, other 46 -> 39. Two-pair warm-ups in delivered top 10s look rare now (5 of ~240 game clips); the larger non-point group is coaching.
+
+Coaching-session signal (post hoc, same 16 labelled shares): share of a session's rallies with jev_real >= 0.5 misfires (a real game, 050baf31, had 0.04 though Jev labelled 25/28 real_point); share of rallies Jev labels "practice" separates all 16 (coaching 0.44-0.56, games <= 0.16). Within coaching shares no labelled clip had jev_real >= 0.7. Mixed game+coaching shares (6-9 "other" each) are not caught by any session rule.
+
+## 2026-12-06 — Free-model confirmation (check 5), session 1 of several: free 10/10 whole points, YOLO 9/10 (interim, no verdict)
+
+Pre-registration: scratch `warmup-fresh/capture1206/PREREGISTERED.md` (before any replay; amendment before results: compare on captured parts only). Y = what production delivered (YOLOv8n-pose + v0 + ball rule). F = the same raw parts replayed through the staging pipeline on cloud T4s with feat/free-pose-model 8440f92 (`"pose": "free"` confirmed in every job's stats), at production resolution (main stream, view-box crop, 1080p proxy). Top 10 per arm by the production rule (vetoes, early-session weight), computed from each database.
+
+Session 53c06b4e (2026-12-06 13:15, ~22 min, play: 10/11 production clips Jev-real, 0 practice). Captured parts 1, 2, 5 (part 3 ran on AWS and cannot be captured; part 4 missed by a copier bug, fixed). 15 blind clips (5 shared), operator labels:
+
+| | whole point | part | not a point |
+|---|---|---|---|
+| Y (production YOLO) | 9 | 1 | 0 |
+| F (free, staging) | 10 | 0 | 0 |
+
+Running total toward the bar (k = ceil(0.5 x sessions)): W_F - W_Y = +1, N_F - N_Y = 0. Needs 4-6 play hours before scoring. Side finding: RunPod balance is empty (staging part 5 first failed with HTTP 402 at the last fallback; production unaffected, workstation + AWS).
+
+## 2026-12-07 — Free-model confirmation (check 5), final: PASS (65 vs 62 whole points, 12 vs 15 not a point)
+
+Pre-registration: scratch `warmup-fresh/capture1206/PREREGISTERED.md` (2026-12-06, before any replay; amendment before results: captured parts only). Y = what production delivered (YOLOv8n-pose + hit_finder_v0 + ball rule). F = the same raw parts replayed through the staging pipeline with feat/free-pose-model 8440f92 (YOLOX-m/s + RTMPose-s + hit_finder_v1 + ball rule; `"pose": "free"` in every job's stats that had ball candidates). Top 10 per arm by the production rule (Jev and two-ball vetoes, early-session weight), from each database. Labels: union per session, blind, shuffled (seed 1217), clips as delivered, one operator; failed serve alone = not a point.
+
+Sessions: 53c06b4e (12-06 13:15, parts 1, 2, 5; scored in the interim entry above) plus 7 fresh PGC play sessions from 12-06, every part captured: 386d9c4a, fd96bf91, e9e5fe25, d692da8b, 9eafe648, 336abcd6, 05fb2b70 (play by production Jev: real >= 50%, practice < 30%). About 6.7 play hours. 121 blind clips for the 7 new sessions (19 shared).
+
+| session | Y whole / part / not | F whole / part / 2+ / not |
+|---|---|---|
+| 53c06b4e | 9 / 1 / 0 | 10 / 0 / 0 / 0 |
+| 386d9c4a | 3 / 0 / 7 | 4 / 0 / 0 / 6 |
+| fd96bf91 | 10 / 0 / 0 | 10 / 0 / 0 / 0 |
+| e9e5fe25 | 9 / 1 / 0 | 10 / 0 / 0 / 0 |
+| d692da8b | 6 / 0 / 4 | 6 / 0 / 0 / 4 |
+| 9eafe648 | 6 / 0 / 4 | 7 / 1 / 0 / 2 |
+| 336abcd6 | 9 / 1 / 0 | 9 / 1 / 0 / 0 |
+| 05fb2b70 | 10 / 0 / 0 | 9 / 0 / 1 / 0 |
+| **total** | **62 / 3 / 15** | **65 / 2 / 1 / 12** |
+
+Bar (8 sessions, k = 4): W_F >= W_Y - 4 (65 >= 58) and N_F <= N_Y + 4 (12 <= 19): **PASS**. F is at least as good as Y in 7 of 8 sessions on whole points; one F clip glued two points (05fb2b70). Both arms share the same weak sessions (386d9c4a 7 vs 6 not-a-point, d692da8b 4 vs 4): those misses come from what both pipelines pick, not the pose model.
+
+Run notes: the staging replay ran entirely on the office workstation (RTX 2000 Ada, 2 parts at a time) via the staging orchestrator, 2026-12-07 01:44-06:38 Taipei. 84 parts: 79 full-size 5-min 720p parts took median 259 s per part (min 82, max 327) with 2 in parallel; 5 tiny parts (< 1 MB) and 4 full-size parts gave no ball candidates in either arm. fd96bf91 parts 7, 8 errored once in a ~06:04 DNS outage and finished on retry. Data: `capture1206/check5/result_final.json`, `check5/s2/`.

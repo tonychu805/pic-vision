@@ -55,7 +55,7 @@ USER_AGENT = "pic-vision-workstation-agent/1"
 # these downloads is atomic (boto3 writes a temp name then renames; the
 # weights use .part), so a file at its final path is complete however the job
 # ended.
-CACHED_ASSETS = ("WEIGHTS", "POSE", "FFMPEG", "FFPROBE")
+CACHED_ASSETS = ("WEIGHTS", "POSE", "POSE_DET", "POSE_FAR_DET", "YOLO_POSE", "FFMPEG", "FFPROBE")
 # Where each sandbox path lives in the job's folder (sandbox_command's binds).
 SANDBOX_DIRS = {"/workspace/": "workspace", "/usr/local/bin/": "bin"}
 
