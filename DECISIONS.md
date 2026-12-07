@@ -3671,3 +3671,18 @@ the cloud pod path is unchanged.
 **Decision.** `desktop/electron/i18n/` holds the dictionaries (one file per screen area, English and Traditional Chinese side by side), `t()`, `pickLang()` and `missingKeys()`. It is Electron-free so the main process and the Vite-built renderer share it. The language is the operator's saved choice, else the system language (`app.getLocale()`; any Chinese is Traditional, anything we don't have is Traditional Chinese), and is saved in the app's settings (`language.json`, via `electron/language.js`). The renderer holds it in a React context and switches in place, with no reload; the switch is in the sidebar, on Settings, and on the sign-in screen. The main process translates its own wording (tray menu, file dialog, scan/settings validation errors) with `tm()`, and the tray redraws on a change. Not translated, on purpose: camera names and anything the operator typed, and the Log's event text (a record that support reads in the same words).
 
 **Consequences.** `npm test` fails if a key is missing from either language, a placeholder differs between them, the code uses a key that doesn't exist, or a key is no longer used. Code that produces words (`cameraView.js`, `heartbeatStatus.js`, `ipcError.js`, `frameRate.js`, `networkPresence.js`) takes the translator as its last argument and defaults to English, so its logic tests are unchanged. Error text that other code matches on (e.g. the address refusals in `store.js`, "Sample clip file is missing") stays English in main; the screen maps it to a translation. The Chinese wording was written by the model and has not had a native-speaker pass: have the operator read it before a release.
+
+## ADR-172 — Replace YOLOv8n-pose with the free pose model (YOLOX + RTMPose-s, hit_finder_v1) in production
+
+**Date:** 2026-12-07
+**Status:** Accepted (operator to confirm the release)
+
+**Context.** Production pose is YOLOv8n-pose (Ultralytics, AGPL-3.0). Running it as a SaaS needs an Ultralytics Enterprise License. The free path (YOLOX-m + YOLOX-s person detection, RTMPose-s keypoints, Apache-2.0; hit_finder_v1 retrained on its output) failed earlier checks without the ball rule, passed check 4 with it on re-used hours (51 vs 53 whole points), and needed a confirmation on fresh recordings run by the real pipelines.
+
+**Decision.** Ship the free pose model in production, through staging first. Check 5 (EXPERIMENTS 2026-12-07) passed its pre-registered bar on 8 fresh play sessions: whole points 65 vs 62, not-a-point 12 vs 15.
+
+**Consequences.**
+- Removes the AGPL dependency from the reel pod once the YOLO path is deleted.
+- The 3 model files must be in the production pod-model bucket before the merge to main.
+- Speed: a 5-min 720p part took a median 259 s on the workstation RTX 2000 Ada with 2 parts in parallel. Cloud GPU timing is to be watched after release.
+- Rollback: revert the merge (pose falls back to YOLOv8n-pose + hit_finder_v0).

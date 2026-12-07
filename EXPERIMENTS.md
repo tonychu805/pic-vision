@@ -6985,3 +6985,25 @@ Session 53c06b4e (2026-12-06 13:15, ~22 min, play: 10/11 production clips Jev-re
 | F (free, staging) | 10 | 0 | 0 |
 
 Running total toward the bar (k = ceil(0.5 x sessions)): W_F - W_Y = +1, N_F - N_Y = 0. Needs 4-6 play hours before scoring. Side finding: RunPod balance is empty (staging part 5 first failed with HTTP 402 at the last fallback; production unaffected, workstation + AWS).
+
+## 2026-12-07 — Free-model confirmation (check 5), final: PASS (65 vs 62 whole points, 12 vs 15 not a point)
+
+Pre-registration: scratch `warmup-fresh/capture1206/PREREGISTERED.md` (2026-12-06, before any replay; amendment before results: captured parts only). Y = what production delivered (YOLOv8n-pose + hit_finder_v0 + ball rule). F = the same raw parts replayed through the staging pipeline with feat/free-pose-model 8440f92 (YOLOX-m/s + RTMPose-s + hit_finder_v1 + ball rule; `"pose": "free"` in every job's stats that had ball candidates). Top 10 per arm by the production rule (Jev and two-ball vetoes, early-session weight), from each database. Labels: union per session, blind, shuffled (seed 1217), clips as delivered, one operator; failed serve alone = not a point.
+
+Sessions: 53c06b4e (12-06 13:15, parts 1, 2, 5; scored in the interim entry above) plus 7 fresh PGC play sessions from 12-06, every part captured: 386d9c4a, fd96bf91, e9e5fe25, d692da8b, 9eafe648, 336abcd6, 05fb2b70 (play by production Jev: real >= 50%, practice < 30%). About 6.7 play hours. 121 blind clips for the 7 new sessions (19 shared).
+
+| session | Y whole / part / not | F whole / part / 2+ / not |
+|---|---|---|
+| 53c06b4e | 9 / 1 / 0 | 10 / 0 / 0 / 0 |
+| 386d9c4a | 3 / 0 / 7 | 4 / 0 / 0 / 6 |
+| fd96bf91 | 10 / 0 / 0 | 10 / 0 / 0 / 0 |
+| e9e5fe25 | 9 / 1 / 0 | 10 / 0 / 0 / 0 |
+| d692da8b | 6 / 0 / 4 | 6 / 0 / 0 / 4 |
+| 9eafe648 | 6 / 0 / 4 | 7 / 1 / 0 / 2 |
+| 336abcd6 | 9 / 1 / 0 | 9 / 1 / 0 / 0 |
+| 05fb2b70 | 10 / 0 / 0 | 9 / 0 / 1 / 0 |
+| **total** | **62 / 3 / 15** | **65 / 2 / 1 / 12** |
+
+Bar (8 sessions, k = 4): W_F >= W_Y - 4 (65 >= 58) and N_F <= N_Y + 4 (12 <= 19): **PASS**. F is at least as good as Y in 7 of 8 sessions on whole points; one F clip glued two points (05fb2b70). Both arms share the same weak sessions (386d9c4a 7 vs 6 not-a-point, d692da8b 4 vs 4): those misses come from what both pipelines pick, not the pose model.
+
+Run notes: the staging replay ran entirely on the office workstation (RTX 2000 Ada, 2 parts at a time) via the staging orchestrator, 2026-12-07 01:44-06:38 Taipei. 84 parts: 79 full-size 5-min 720p parts took median 259 s per part (min 82, max 327) with 2 in parallel; 5 tiny parts (< 1 MB) and 4 full-size parts gave no ball candidates in either arm. fd96bf91 parts 7, 8 errored once in a ~06:04 DNS outage and finished on retry. Data: `capture1206/check5/result_final.json`, `check5/s2/`.
