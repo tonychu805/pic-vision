@@ -11,6 +11,7 @@ Pickleball Rally Cutter: turns a two-hour fixed-camera pickleball session into a
 | How it's built (architecture, repo layout) | `TECH_SPEC.md` |
 | Why a past decision was made | `DECISIONS.md` (ADR log, append-only) |
 | What a specific run measured | `EXPERIMENTS.md` (append-only) |
+| What footage/labels exist, what's been used to train or fine-tune a model | `FOOTAGE_INVENTORY.md` (maintain alongside the data, not after the fact) |
 | What's built vs. not, original Phase 0–1 gate status | `CHECKLIST.md` — for anything after Phase 1 (current detection-quality and direction work), Linear's `pic-vision` team / `Rally Detection Accuracy` project is authoritative instead; `CHECKLIST.md` was never extended past the original phase gates |
 | Rally-labeling rules | `LABELING.md` |
 | Post-prototype direction (exploratory, not committed) | `STRATEGY.md` |

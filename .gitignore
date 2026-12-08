@@ -94,4 +94,12 @@ phase1_out/
 .yolo11x.pt*.part
 
 # PGC field-test footage (video, consent-gated) — never commit
-pgc-fieldtest-sept2026/
+videos/pgc-fieldtest-sept2026/
+
+# PDSC (Pickle Day Social Club) Court 3 field-test footage, 2026-11-01 — never commit
+videos/pdsc-fieldtest-nov2026/
+
+# Private business/legal/ops documents — never commit (repo is public).
+# docs/legal/ is its own local-only git repo for versioning (no remote).
+docs/*
+!docs/superpowers/
