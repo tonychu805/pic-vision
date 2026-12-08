@@ -7007,3 +7007,27 @@ Sessions: 53c06b4e (12-06 13:15, parts 1, 2, 5; scored in the interim entry abov
 Bar (8 sessions, k = 4): W_F >= W_Y - 4 (65 >= 58) and N_F <= N_Y + 4 (12 <= 19): **PASS**. F is at least as good as Y in 7 of 8 sessions on whole points; one F clip glued two points (05fb2b70). Both arms share the same weak sessions (386d9c4a 7 vs 6 not-a-point, d692da8b 4 vs 4): those misses come from what both pipelines pick, not the pose model.
 
 Run notes: the staging replay ran entirely on the office workstation (RTX 2000 Ada, 2 parts at a time) via the staging orchestrator, 2026-12-07 01:44-06:38 Taipei. 84 parts: 79 full-size 5-min 720p parts took median 259 s per part (min 82, max 327) with 2 in parallel; 5 tiny parts (< 1 MB) and 4 full-size parts gave no ball candidates in either arm. fd96bf91 parts 7, 8 errored once in a ~06:04 DNS outage and finished on retry. Data: `capture1206/check5/result_final.json`, `check5/s2/`.
+
+## 2026-12-08 — Vertical (9:16) pan: smoother, with the server pinned at the serve
+
+**Why.** Players said the vertical crop's side-to-side pan is shaky and abrupt. 400 production paths (12-01..12-07, all PGC Court A): fastest pan in a clip median 0.63 window widths/s, about 2 direction reversals per 10 s; the 0.6 frame-widths/s speed cap was never reached.
+
+**Setup.** 30 parts of PGC Court A 11-29 (`videos/pgc-11-29`), spread across the day, run through origin/main's own pod code (6ec58d7: view box, 720p sub-stream size 1112x626, k14, free pose, hit finder, `clip_framings`) with Court A's production calibration. Rebuild check: on a rally both runs found, the rebuilt path is within 1.4% of a window width of the path production stored (median). Scored on the 92 clips that Jev labelled real points (`warmup-fresh/t1129/results.jsonl`). Measured from detections: jolt = 99th-percentile acceleration (window widths/s²), swings = direction reversals over 15% of a window width, server = whole server box in the window at serve contact, hitter = swinging wrist in the window at each swing peak (`badges.swing_peaks`). Scripts in `/mnt/fast_scratch/pic-vision-scratch/vpan/` (harness.py, eval2/4/5.py).
+
+| 92 real-point clips | jolt | swings / 10 s | server at serve | hitter at each hit | ball in window |
+|---|---|---|---|---|---|
+| now (smoothing 0.5 s) | 4.30 | 1.90 | 70% (64/91) | 81% | 97.3% |
+| smoothing 1.0 s | 1.3 | 1.0 | ~70% | 78% | 95.5% |
+| hard limits on every tracked ball | 17.7 | 3.6 | 87% | — | 99.7% |
+| hitter pinned at every swing | 15.1 | 3.6 | 90% | 100% | 94.3% |
+| **smoothing 1.0 s + server pinned** | **1.34** | **1.06** | **100% (91/91)** | **78%** | **95.6%** |
+
+(The smoothing-1.0 s and hard-limit rows were scored on the first 61–72 clips, before all 30 parts had finished.)
+
+**Conclusion.** Smoothing alone is calmer but loses the serve, because the smoothed window starts gliding to the ball early. Pinning every hit or every ball position whips the window harder than now. The window is a third of the frame wide, and in doubles the next hitter is usually on the other side about a second later. The serve is one moment before the rally, so it can be pinned without jerking. Shipped: `SMOOTH_SEC` 1.0, and `pin_serve` holds the server's whole box in the window from 0.5 s before to 0.2 s after contact (ADMM, jerk penalty). The branch reproduces the experiment within 0.0008 of a frame width. It costs a median 0.6 s per clip (max 1.9 s) on the pod.
+
+**Watched.** The operator watched side-by-side renders of 18 rallies (6 shakiest, 6 where the current pan missed the serve, 6 random). The first Gaussian-only renders missed serves, which is what led to the pin.
+
+**Staging (2026-12-08).** Pushed to `staging` (78e3cae; the pod-deps workflow set the staging pointer at 03:59). 11-29 02:16 part 4 was replayed as a 720p stand-in for the sub-stream (job f36e74f5, AWS T4, about 6 min, hit finder, 8 rallies). The 8 stored paths had a median jolt of about 1.4 (range 0.5–4.3). They were cropped from the main stream with the desktop's own `trimHighRes` + `cropVertical` (not the upload step, which needs the staging agent token). Operator watched them, plus production's delivered vertical of the same rally, and approved.
+
+**Caveats.** One camera (Court A, behind the baseline) and one day. Side-on cameras are not tested. The player at each hit drops 81% → 78%; showing both sides of a fast exchange needs a wider vertical picture (blurred background), a product decision not taken here.
