@@ -7028,4 +7028,6 @@ Run notes: the staging replay ran entirely on the office workstation (RTX 2000 A
 
 **Watched.** The operator watched side-by-side renders of 18 rallies (6 shakiest, 6 where the current pan missed the serve, 6 random). The first Gaussian-only renders missed serves, which is what led to the pin.
 
+**Staging (2026-12-08).** Pushed to `staging` (78e3cae; the pod-deps workflow set the staging pointer at 03:59). 11-29 02:16 part 4 was replayed as a 720p stand-in for the sub-stream (job f36e74f5, AWS T4, about 6 min, hit finder, 8 rallies). The 8 stored paths had a median jolt of about 1.4 (range 0.5–4.3). They were cropped from the main stream with the desktop's own `trimHighRes` + `cropVertical` (not the upload step, which needs the staging agent token). Operator watched them, plus production's delivered vertical of the same rally, and approved.
+
 **Caveats.** One camera (Court A, behind the baseline) and one day. Side-on cameras are not tested. The player at each hit drops 81% → 78%; showing both sides of a fast exchange needs a wider vertical picture (blurred background), a product decision not taken here.
