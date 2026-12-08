@@ -18,13 +18,18 @@ import numpy as np
 
 PATH_FPS = 5.0          # the path is smooth (SMOOTH_SEC), so 5 points a second
                         # interpolate it to within a pixel or two
-SMOOTH_SEC = 0.5        # Gaussian sigma: the window glides, not chases bounces
+SMOOTH_SEC = 1.0        # Gaussian sigma: the window glides, not chases bounces. 0.5 s
+                        # read as shaky to players: ~2 back-and-forth swings per 10 s
+                        # on PGC Court A (EXPERIMENTS 2026-12-08)
 MAX_PAN = 0.6           # frame widths per second
 BALL_MARGIN = 0.1       # the ball stays at least this far (in window widths) inside the edge
 FOCUS_SEC = 0.6         # hold on a badge's hitter this long either side of the shot
 SERVE_HOLD_SEC = 0.3    # stay on the server this long past the serve's net crossing:
                         # smoothing starts the glide early, and without it the
                         # server left the window before contact (2026-10-27)
+SERVE_PIN_SEC = (0.5, 0.2)  # the server's whole box stays in the window this long before
+                        # and after contact; the smoothing alone missed 30% of serves
+PIN_JERK = 1e6          # how hard the pinned path resists jerk, in window widths
 
 
 def crop_width(W, H):
@@ -141,9 +146,38 @@ def framing_path(ball_xs, people, W, H, fps=30.0, use_players=True, focus=None, 
     Returns {"fps": PATH_FPS, "x": [...]}: what a clip's manifest entry carries."""
     cw = crop_width(W, H)
     c = smooth(targets(ball_xs, people, W, cw, use_players, focus, fps, serve), fps, W, cw)
+    if serve:
+        c = pin_serve(c, people, serve, fps, W, cw)
     step = fps / PATH_FPS
     idx = [int(round(i * step)) for i in range(int(len(c) / step) + 1) if int(round(i * step)) < len(c)]
     return {"fps": PATH_FPS, "x": [round(float(c[i]) / W, 4) for i in idx]}
+
+
+def pin_serve(centres, people, serve, fps, W, crop_w, jerk=PIN_JERK, rho=1.0, iters=400):
+    """The smoothed path, bent as gently as it can be so the server's whole box is in the
+    window around contact (SERVE_PIN_SEC). Smoothing looks ahead, so on its own it leaves the
+    server early. Minimises |c - centres|^2 + jerk * |third difference|^2 with the window
+    held inside the frame and around the server: ADMM, in window widths."""
+    n = len(centres)
+    contact = serve["until"] - int(SERVE_HOLD_SEC * fps)
+    box = _server_box(people[min(contact, n - 1)] or [], serve["court"]) if n else None
+    if box is None:
+        return centres
+    lo, hi = np.full(n, crop_w / 2), np.full(n, W - crop_w / 2)
+    a, b = max(crop_w / 2, box[2] - crop_w / 2), min(W - crop_w / 2, box[0] + crop_w / 2)
+    if a > b:
+        return centres
+    span = slice(max(0, contact - int(SERVE_PIN_SEC[0] * fps)), min(n, contact + int(SERVE_PIN_SEC[1] * fps) + 1))
+    lo[span], hi[span] = a, b
+    t, lo, hi = np.asarray(centres, float) / crop_w, lo / crop_w, hi / crop_w
+    d3 = np.diff(np.eye(n), 3, axis=0)
+    solve = np.linalg.inv((1.0 + rho) * np.eye(n) + jerk * d3.T @ d3)
+    z, u = np.clip(t, lo, hi), np.zeros(n)
+    for _ in range(iters):
+        c = solve @ (t + rho * (z - u))
+        z = np.clip(c + u, lo, hi)
+        u += c - z
+    return z * crop_w
 
 
 def tracked_ball_xs(csv, calib, fps=30.0):

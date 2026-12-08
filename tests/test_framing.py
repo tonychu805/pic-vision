@@ -105,3 +105,30 @@ def test_clip_framing_without_a_serve_falls_back_to_ball_and_players():
     a = framing.clip_framing(xs, {}, clip, W, H)
     b = framing.clip_framing(xs, {}, {"start": 0.0, "end": 3.0}, W, H)
     assert a == b
+
+
+def test_the_whole_server_is_in_the_window_at_the_serve():
+    # Ball at the receiver's side from the start: the smoothing alone glides off the server
+    # before contact; the pin keeps the server's whole box in the window around it.
+    n, fps = 120, 30
+    server = {"box": [80, 500, 260, 1000], "court": [5.0, -2.0]}
+    receiver = {"box": [1650, 100, 1700, 220], "court": [15.0, 44.0]}
+    people = [[server, receiver]] * n
+    xs = [None] * 30 + [1675.0] * 90
+    serve = {"until": 30, "court": [5.0, -2.0]}
+    contact = serve["until"] - int(framing.SERVE_HOLD_SEC * fps)
+    smooth = framing.smooth(framing.targets(xs, people, W, CW, False, None, fps, serve), fps, W, CW)
+    assert not (smooth[contact] - CW / 2 <= 80 and 260 <= smooth[contact] + CW / 2)
+    path = framing.framing_path(xs, people, W, H, fps, use_players=False, serve=serve)
+    left = framing.window_left(path, contact / fps, W, H)
+    assert left <= 80 and 260 <= left + CW
+    assert framing.window_left(path, (n - 1) / fps, W, H) > 900     # then still goes to the ball
+
+
+def test_the_window_does_not_swing_with_every_bounce():
+    # Ball switching sides every second, as in a fast exchange: the window keeps near the
+    # middle instead of swinging after it (0.5 s smoothing swung ~150 px here).
+    xs = ([700.0] * 30 + [1220.0] * 30) * 5
+    c = framing.smooth(framing.targets(xs, [None] * len(xs), W, CW, use_players=False), 30, W, CW)
+    middle = c[90:-90]
+    assert middle.max() - middle.min() < 0.1 * CW
