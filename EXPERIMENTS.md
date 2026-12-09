@@ -7031,3 +7031,39 @@ Run notes: the staging replay ran entirely on the office workstation (RTX 2000 A
 **Staging (2026-12-08).** Pushed to `staging` (78e3cae; the pod-deps workflow set the staging pointer at 03:59). 11-29 02:16 part 4 was replayed as a 720p stand-in for the sub-stream (job f36e74f5, AWS T4, about 6 min, hit finder, 8 rallies). The 8 stored paths had a median jolt of about 1.4 (range 0.5–4.3). They were cropped from the main stream with the desktop's own `trimHighRes` + `cropVertical` (not the upload step, which needs the staging agent token). Operator watched them, plus production's delivered vertical of the same rally, and approved.
 
 **Caveats.** One camera (Court A, behind the baseline) and one day. Side-on cameras are not tested. The player at each hit drops 81% → 78%; showing both sides of a fast exchange needs a wider vertical picture (blurred background), a product decision not taken here.
+
+## 2026-12-09 — Point model, development step: choose the ranking strength `a` (formula vs forest)
+
+**Question.** Ranking a session's clips by score × early weight × P(point)^a, with the Jev and two-ball vetoes removed: which model (logistic regression "formula" or random forest) and which `a` give players the fewest non-points in the top 10 without losing real points? Development step under `PREREGISTERED.md` (scratch `/mnt/fast_scratch/pic-vision-scratch/pointmodel/`); not the scored test.
+
+**Offline ranking check (leave-one-day-group-out, session AUC on 1,020 pairs, 29 sessions; ball + pose + Jev, 14 features).** Formula 0.894, random forest 0.907, boosted trees 0.850, Jev alone 0.695. Session bootstrap (4,000 draws): forest − formula +0.009 (95% range −0.055 to +0.057), a tie; formula − boosted trees +0.041 (ahead in 96% of draws). Worst held-out day group: forest 0.758, formula 0.698, boosted trees 0.686.
+
+**Pool.** 69 labelled production share pages (sessions late Nov to 12-04): each session's top 20 clips by score × early weight plus every delivered clip, 1,518 clips, as players received them (production cut, PGC logo, 1112×626). Each clip's P(point) comes from a model trained without that session's day group.
+
+**Baseline correction.** The `reels.delivered` flag is not what the share page shows. Ranking by raw score with the vetoes reproduces 645 of 646 delivered clips; with the early weight, only 515. The early weight applies when the share page lists clips. Baseline here = today's share-page rule rebuilt on the same pool (Jev < 0.4 or not_play veto, two-ball warm-up veto, score × early weight, badges first).
+
+**Labels.** Every unlabelled clip in any candidate top 10 (today's rule; formula and forest at a = 0.5, 1, 2, 3) in 20 random play-hour sessions (Jev real ≥ 50%, practice < 30% over the pool; seed 1208): 186 clips, labelled blind and shuffled by the operator (full 141, part 6, multi 11, not a point 28, unsure 0). All other clips in those top 10s already had labels. Every top-10 slot is labelled.
+
+**Result, 20 sessions (200 top-10 slots).**
+
+| Top 10 by | Points | Non-points |
+|---|---|---|
+| Today's rule | 148 | 52 |
+| Formula a = 0.5 / 1 / 2 / 3 | 155 / 155 / 156 / 155 | 45 / 45 / 44 / 45 |
+| Forest a = 0.5 / 1 / 2 / 3 | 155 / 156 / 156 / 157 | 45 / 44 / 44 / 43 |
+| Best possible from these candidates | — | 41 |
+
+Four of the 20 sessions are coaching sessions that passed the Jev-based play filter (Jev called most of their clips real point; operator labels: coaching/other or not a point). Their top 10s are 9–10 non-points under every ranking: 39 of the 52. The pre-registration reports coaching sessions separately. **16 play sessions:**
+
+| Top 10 by | Points | Non-points | Change |
+|---|---|---|---|
+| Today's rule | 147 | 13 | |
+| Formula a = 0.5 / 1 / **2** / 3 | 154 / 154 / **155** / 154 | 6 / 6 / **5** / 6 | −54% / −54% / **−62%** / −54% |
+| Forest a = 0.5 / 1 / 2 / 3 | 154 / 155 / 155 / 156 | 6 / 5 / 5 / 4 | −54% / −62% / −62% / −69% |
+| Best possible | — | 2 | |
+
+No setting loses real points; all gain 7–9.
+
+**Conclusion.** On play sessions, either model removes most avoidable non-points (13 → 4–6, floor 2) and adds real points. The settings differ by one or two clips, which is noise. Chosen for the frozen model: **formula, a = 2**. It ties the forest, its weights are readable, and it is what the labels were sampled around. Coaching sessions cannot be fixed by ranking: every candidate is a non-point, so the fix is a session-level coaching/lesson tag, not the point model. Jev's real-point verdict does not catch them.
+
+**Caveats.** Development data, not the test: the sessions were used to build the label sets (each scored by a model trained without its day group). 13 baseline non-points is below the test's sample rule (N_C ≥ 15). One venue and one camera (PGC); robustness to a new venue is untested for every model. The coaching exclusion was decided after seeing the labels; the pre-registered test's play filter (Jev share) lets these sessions through, so the test needs a better coaching rule or an operator-confirmed play list. The operator noticed that clips with long tails nearly always end with someone hitting or throwing the ball back after the point: a clip-ending issue, not addressed here.
