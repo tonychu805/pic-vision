@@ -124,6 +124,7 @@ export default function SettingsPage() {
       <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 560 }}>
         <PowerCard />
         <AutoSplitCard />
+        <LegalCard />
 
         <div>
           <div className="page-title" style={{ fontSize: "var(--fs-strong)", margin: "10px 0 2px" }}>{t("settings.finding.title")}</div>
@@ -293,3 +294,23 @@ function PowerCard() {
   );
 }
 
+const LEGAL_LINKS = [
+  ["settings.legal.terms", "https://picvisionai.com/member-terms"],
+  ["settings.legal.privacy", "https://picvisionai.com/privacy"],
+];
+
+function LegalCard() {
+  const { t } = useI18n();
+  return (
+    <div className="card">
+      <div className="section-label">{t("settings.legal.title")}</div>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+        {LEGAL_LINKS.map(([key, url]) => (
+          <a key={key} href={url} onClick={(e) => { e.preventDefault(); window.systemAPI?.openExternal?.(url); }}>
+            {t(key)}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
