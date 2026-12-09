@@ -7,7 +7,7 @@ from footage_rules import usable
 def test_original_tapo_session_excluded():
     # ADR-155: the first Tapo court-1 recording.
     assert not usable("cache/scale/de3d1953_2026-09-25T08-24-02_session-001.csv")
-    assert not usable("pgc-fieldtest-sept2026/de3d1953-6fbd-4633-8c34-d941a5613127/2026-09-25T07-21-01/session-000.mkv")
+    assert not usable("videos/pgc-fieldtest-sept2026/de3d1953-6fbd-4633-8c34-d941a5613127/2026-09-25T07-21-01/session-000.mkv")
 
 
 def test_tapo_court1_frame_drop_sessions_excluded():

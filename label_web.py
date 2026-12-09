@@ -52,6 +52,17 @@ from label import load_rallies, save_rallies
 # black player, so discovery is deliberately top-level and extension-filtered.
 PLAYABLE = (".mp4", ".m4v", ".webm")
 
+# _serve_video() hardcoded video/mp4 regardless of the actual file -- harmless
+# for the picker's own PLAYABLE list, but a real bug for a file passed
+# directly on the command line (e.g. a .mkv from videos/pdsc-fieldtest-*):
+# the browser was told it was receiving MP4 while actually demuxing Matroska,
+# which breaks its seek index and made scrubbing stutter.
+VIDEO_CONTENT_TYPES = {
+    ".mp4": "video/mp4", ".m4v": "video/mp4",
+    ".webm": "video/webm",
+    ".mkv": "video/x-matroska",
+}
+
 
 def labels_path_for(video_path, labels_dir):
     """The project convention: videos/<stem>.mp4 -> <labels_dir>/<stem>.jsonl."""
@@ -446,7 +457,8 @@ class Handler(BaseHTTPRequestHandler):
         end = min(end, size - 1)
         length = end - start + 1
         self.send_response(206 if rng else 200)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", VIDEO_CONTENT_TYPES.get(
+            os.path.splitext(path)[1].lower(), "video/mp4"))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(length))
         if rng:

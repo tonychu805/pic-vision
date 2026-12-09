@@ -640,6 +640,7 @@ pic-vision/
 ├── STRATEGY.md               # post-prototype direction (exploratory)
 ├── EXPERIMENTS.md            # append-only run log
 ├── RND_REVIEW.md             # synthesis of EXPERIMENTS.md: known / shippable / close / needs work
+├── FOOTAGE_INVENTORY.md      # what raw video + hand labels exist, what's been used to train/fine-tune
 ├── PROGRESS.md               # pointer to progress/ + standing reference material
 ├── progress/                 # plain-language status, one file per day (MM.DD progress overview.md)
 ├── CHECKLIST.md              # phase-gate tracker for Phase 0-1 only; Linear is
@@ -2136,6 +2137,11 @@ pic-vision/
 │                                  # (reel-page/, pic-vision-cloud-console/) and vendored cvat/
 │
 ├── videos/                      # source/derived footage -- gitignored
+│   ├── pgc-fieldtest-sept2026/  # PGC field-test recordings as the desktop app wrote them:
+│                                  # <camera-id>/<recording start>/{session-NNN.mkv, session.json,
+│                                  # parts/} -- gitignored
+│   ├── pdsc-fieldtest-nov2026/  # PDSC Court 3 field test, 2026-11-01 (5 recordings, one camera),
+│                                  # same layout as above -- gitignored
 ├── clips/                       # cut rally clips + review reels -- gitignored
 ├── cache/                       # pipeline stage artifacts -- gitignored, regenerable
 └── weights/                     # model weights not covered by the *.pt/*.h5 gitignore rules

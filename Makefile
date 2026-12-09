@@ -1,4 +1,4 @@
-.PHONY: eval test process runner repo-status sync-main
+.PHONY: eval test process runner repo-status sync-main gpu-monitor gpu-summary
 
 eval:
 	python3 -m eval.harness --pred rallies.json --labels eval/labels/IMG_7652.jsonl
@@ -15,6 +15,14 @@ repo-status:
 # local branches. Refuses on a dirty tree; never merges, never touches remotes.
 sync-main:
 	@bash scripts/sync_main.sh
+
+# GPU health log (util/temp/power/throttle per 5s) into cache/gpu_monitor/.
+# Background sampler: scripts/gpu_monitor.sh start|stop|status.
+gpu-monitor:
+	@bash scripts/gpu_monitor.sh log
+
+gpu-summary:
+	@bash scripts/gpu_monitor.sh summary $(DAY)
 
 # Operator-side job runner (ADR-084): claims jobs the venue desktop apps
 # enqueue on the cloud console and runs the pipeline here. Needs
