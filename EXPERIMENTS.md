@@ -7067,3 +7067,29 @@ No setting loses real points; all gain 7–9.
 **Conclusion.** On play sessions, either model removes most avoidable non-points (13 → 4–6, floor 2) and adds real points. The settings differ by one or two clips, which is noise. Chosen for the frozen model: **formula, a = 2**. It ties the forest, its weights are readable, and it is what the labels were sampled around. Coaching sessions cannot be fixed by ranking: every candidate is a non-point, so the fix is a session-level coaching/lesson tag, not the point model. Jev's real-point verdict does not catch them.
 
 **Caveats.** Development data, not the test: the sessions were used to build the label sets (each scored by a model trained without its day group). 13 baseline non-points is below the test's sample rule (N_C ≥ 15). One venue and one camera (PGC); robustness to a new venue is untested for every model. The coaching exclusion was decided after seeing the labels; the pre-registered test's play filter (Jev share) lets these sessions through, so the test needs a better coaching rule or an operator-confirmed play list. The operator noticed that clips with long tails nearly always end with someone hitting or throwing the ball back after the point: a clip-ending issue, not addressed here.
+
+## 2026-12-10 — Point model on the pod (staging): pod P(point) agrees with the trained model — PASS
+
+**Question.** Does the pod's P(point) (feat/pod-point-p d1486c9: ball candidates from the whole part's TrackNet run, the hit finder's poses, the pod's Jev verdict) match the offline P(point) the model was trained on (TrackNet re-run on the delivered clip file at 1112×626, pose on every 6th clip frame)? Bar pre-registered in scratch `pointmodel/PREREGISTERED.md` before the run: median |pod P − offline P| ≤ 0.05 and Spearman ≥ 0.9.
+
+**Run.** `staging` at d1486c9 (pod-deps workflow set the staging pointer). Four captured 12-06 PGC sub-stream parts (1280×720, 5 min) replayed as staging reel jobs on 4-CPU cloud pods: 9eafe648 parts 4 and 5, 386d9c4a part 4, 05fb2b70 part 2. 19 rally clips, every one with `reels[].point` in `jobs.result`. The hit finder posed every needed frame (`posed_here` 0). Offline side on this workstation, with the pod's own Jev verdict so only ball and pose features can differ. Scratch `pointmodel/staging/` (jobs.json, offline.jsonl, agree.py).
+
+**Result.** Median |diff| **0.028**, max 0.148; Spearman **0.979**. **PASS.**
+
+| Feature | Median pod | Median offline | Correlation |
+|---|---|---|---|
+| players | 3.49 | 3.45 | 0.99 |
+| back_court | 0.80 | 0.82 | 0.99 |
+| det_share | 0.196 | 0.185 | 0.98 |
+| deep_ball | 0.444 | 0.435 | 0.98 |
+| second_ball | 0.000 | 0.002 | 0.93 |
+| cross_per_s | 0.363 | 0.408 | 0.69 |
+| two_ball_rate | 0.080 | 0.055 | 0.68 |
+
+Duration, kitchen3 and the Jev features agree to within 0.04 (correlation ≥ 0.99). The two frame-to-frame features (net crossings, side jumps) drift most: TrackNet reads frames in threes, and a part and a clip cut from it group them differently. Their weights are moderate, so P(point) moves little.
+
+**Cost.** Same 5-minute part, this workstation limited to 4 cores: TrackNet run 49.6 s without the candidate file, 51.4 s with it (+1.8 s, +3.6%; the writing step 2.6 → 4.0 s). The point model itself took 0–0.1 s per part on the staging pods.
+
+**Seen in passing.** Staging Jev answered close to 0.5 on every clip (0.29–0.64), unlike production's spread. That doesn't affect this check (both sides use the same verdict), but staging Jev scores should not be read as production's.
+
+**Caveats.** 19 clips from 3 sessions on one court. Agreement only: says nothing about whether P(point) is right, which is the blind test's job.
