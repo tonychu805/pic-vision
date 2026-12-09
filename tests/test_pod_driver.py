@@ -675,3 +675,22 @@ def test_clip_two_ball_rates_reads_the_track_in_calibration_pixels(tmp_path):
 
 def test_clip_two_ball_rates_never_costs_the_reel():
     assert pod_driver.clip_two_ball_rates("/no/such/video.mp4", "/no/such.csv", {}, [{"file": "a", "start": 0, "end": 1}]) == {}
+
+
+def test_clip_points_uses_the_hit_finders_poses_and_jev(tmp_path, monkeypatch):
+    blobs = tmp_path / "blobs.csv"
+    blobs.write_text("Frame,X,Y,Conf\n" + "".join(f"{f},10,{5 if (f // 15) % 2 else 40},0.9\n" for f in range(300)))
+    monkeypatch.setattr(pod_driver, "load_pose_model", lambda: pytest.fail("every frame was already posed"))
+    from src import point_model
+    clip = {"file": "a.mp4", "start": 0.0, "end": 10.0, "rally_start": 3.0, "rally_end": 8.5}
+    poses = {str(g): [{"court": [10.0, 45.0]}, {"court": [10.0, 2.0]}] for g in point_model.pose_frames(0, 300)}
+    jev = {pod_driver.rally_key(3.0, 8.5): {"real": 0.9, "kind": "real_point"}}
+    out, stats = pod_driver.clip_points(None, "/not/opened.mp4", str(blobs), {"homography": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]},
+                                        [clip], poses, jev)
+    assert stats["posed_here"] == 0
+    assert out["a.mp4"]["features"]["jev_real"] == 0.9 and out["a.mp4"]["features"]["back_court"] == 1.0
+    assert 0 <= out["a.mp4"]["point_p"] <= 1
+
+
+def test_clip_points_never_costs_the_reel():
+    assert pod_driver.clip_points(None, "/no/such.mp4", "/no/such.csv", {}, [{"file": "a"}], {}, {}) == ({}, None)
