@@ -317,7 +317,28 @@ def _tf_infer(model_path, half):
     return lambda x: tf_infer(tf.constant(x)).numpy()
 
 
-def run(video_path, model_path, output_csv, calib=None, margin_px=80.0, heat_threshold=0.5, crop_to_court=False):
+def write_blobs(writer, first, probs, threshold, crop, frame_shape, cal_res, x_ratio, y_ratio):
+    """Every ball candidate in three frames' heatmaps at `threshold` (frame, centre in calibration pixels,
+    peak confidence): the point model's ball features (src/point_model.py) count second balls from these."""
+    for i in range(3):
+        mask = (probs[i] > threshold).astype(np.uint8)
+        if not mask.any():
+            continue
+        cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        for c in cnts:
+            blob = np.zeros_like(mask)
+            cv2.drawContours(blob, [c], -1, 1, thickness=-1)
+            conf = float(probs[i][blob.astype(bool)].max())
+            bx, by, bw, bh = cv2.boundingRect(c)
+            if crop:
+                cx, cy = grid_to_calibration(bx + bw / 2, by + bh / 2, crop, (WIDTH, HEIGHT), frame_shape, cal_res)
+            else:
+                cx, cy = x_ratio * (bx + bw / 2), y_ratio * (by + bh / 2)
+            writer.writerow([first + i, int(cx), int(cy), round(conf, 4)])
+
+
+def run(video_path, model_path, output_csv, calib=None, margin_px=80.0, heat_threshold=0.5, crop_to_court=False,
+        blobs_out=None, blobs_threshold=0.2):
     print("Loading model...")
     infer = load_infer(model_path)
     threads = limit_threads()
@@ -386,6 +407,10 @@ def run(video_path, model_path, output_csv, calib=None, margin_px=80.0, heat_thr
     # no frame is skipped or read twice.
     _ = infer(to_input(stage([img1, img2, img3])))
 
+    blobs_file = open(blobs_out, "w", newline="") if blobs_out else None
+    blob_writer = csv.writer(blobs_file) if blobs_file else None
+    if blob_writer:
+        blob_writer.writerow(["Frame", "X", "Y", "Conf"])
     with open(output_csv, "w", newline="") as f:
         writer = csv.writer(f)
         # W,H,Conf are new (2026-08-16): the blob's size and peak probability
@@ -473,6 +498,8 @@ def run(video_path, model_path, output_csv, calib=None, margin_px=80.0, heat_thr
                 mask_pred = (raw_pred > heat_threshold).astype(np.float32)
                 h_pred = (mask_pred[0] * 255).astype(np.uint8)
                 probs = raw_pred[0]   # pre-threshold probabilities, same shape as h_pred
+                if blob_writer:
+                    write_blobs(blob_writer, count, probs, blobs_threshold, crop, frame_shape, cal_res, x_ratio, y_ratio)
 
                 for i in range(3):
                     if np.amax(h_pred[i]) <= 0:
@@ -532,6 +559,8 @@ def run(video_path, model_path, output_csv, calib=None, margin_px=80.0, heat_thr
 
         if producer_error:
             raise producer_error[0]
+        if blobs_file:
+            blobs_file.close()
 
         elapsed = time.time() - t0
         print(f"\nDone: {count} frames in {elapsed / 60:.1f} min ({count / elapsed:.1f} fps)")
@@ -580,6 +609,9 @@ def main():
     p.add_argument("--crop-to-court", action="store_true",
                    help="send the model only the court and the airspace over it "
                         "(needs --calib; src/court_crop.py), so the far ball shrinks less")
+    p.add_argument("--blobs-out", default=None,
+                   help="also write every ball candidate at --blobs-threshold to this CSV (src/point_model.py)")
+    p.add_argument("--blobs-threshold", type=float, default=0.2)
     args = p.parse_args()
     calib = None
     if args.calib:
@@ -587,7 +619,8 @@ def main():
         with open(args.calib) as f:
             calib = json.load(f)
     run(args.video, args.model, args.output, calib=calib, margin_px=args.court_margin,
-        heat_threshold=args.heat_threshold, crop_to_court=args.crop_to_court)
+        heat_threshold=args.heat_threshold, crop_to_court=args.crop_to_court,
+        blobs_out=args.blobs_out, blobs_threshold=args.blobs_threshold)
 
 
 if __name__ == "__main__":

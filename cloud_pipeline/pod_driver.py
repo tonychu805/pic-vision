@@ -903,6 +903,36 @@ def clip_two_ball_rates(video, csv_path, calib, clips):
         return {}
 
 
+def clip_points(s3_in, video, blobs_path, calib, clips, poses, jev):
+    """({clip file: {"point_p", "features"}}, stats) for every rally clip (src/point_model.py); ({}, None) on any failure.
+
+    Poses are the hit finder's; frames it did not pose (the net-crossing fallback keeps none) are posed here.
+    Best effort like framing: a missing P(point) never costs the reel."""
+    try:
+        import numpy as np
+        from src import hit_finder, point_model
+        from src.pose import pose_video_passes
+        t0 = time.time()
+        blobs = point_model.load_blobs(blobs_path, np.array(calib["homography"], float))
+        need = sorted({g for c in clips for g in point_model.pose_frames(*point_model.clip_frames(c["start"], c["end"]))
+                       if str(g) not in poses})
+        if need:
+            fetch_pose(s3_in)
+            w, h = _video_size(video)
+            H = hit_finder.homography(calib, w, h)
+            model = load_pose_model()
+            model = model.on_court(H) if hasattr(model, "on_court") else model
+            poses = {**poses, **pose_video_passes(video, need, {"full": model}, H)["full"]}
+        out = {c["file"]: point_model.clip_point(blobs, poses, c["start"], c["end"],
+                                                 jev.get(rally_key(c["rally_start"], c["rally_end"]))) for c in clips}
+        stats = {"clips": len(out), "posed_here": len(need), "sec": round(time.time() - t0, 1)}
+        _log(f"point model: {stats}")
+        return out, stats
+    except Exception as e:  # noqa: BLE001 -- see docstring
+        _log(f"point model skipped: {type(e).__name__}: {e}")
+        return {}, None
+
+
 def run():
     s3_in, s3_out = _r2_clients()
     # Fresh per job: a pod kept for a session's next part (ADR-130) must
@@ -1036,10 +1066,11 @@ def run():
 
     _log("running TrackNet inference...")
     csv_path = os.path.join(WORKDIR, "predictions.csv")
+    blobs_path = os.path.join(WORKDIR, "blobs.csv")
     infer_cmd = ["python3", os.path.join(REPO_ROOT, "scripts", "pod_infer.py"),
                  "--video", proxy_video, "--model", WEIGHTS_LOCAL,
                  "--output", csv_path, "--calib", calib_path,
-                 "--heat-threshold", str(HEAT_LOW)] + (["--crop-to-court"] if CROP_TO_COURT else [])
+                 "--heat-threshold", str(HEAT_LOW), "--blobs-out", blobs_path] + (["--crop-to-court"] if CROP_TO_COURT else [])
     inference_timing = _run_inference_streaming(infer_cmd)
     choice = apply_adaptive_threshold(csv_path, csv_path, high=HEAT_HIGH, healthy_rate=HEALTHY_DETECTION_RATE)
     _log(f"ball found in {choice['rate_at_high']:.1%} of frames at confidence {HEAT_HIGH} and "
@@ -1102,6 +1133,7 @@ def run():
     framings = clip_framings(proxy_video, csv_path, calib, top_result["manifest"], poses)
     two_ball = clip_two_ball_rates(proxy_video, csv_path, calib, top_result["manifest"])
     jev, stats["jev"] = jev_wait() if jev_wait else ({}, None)
+    points, stats["point_model"] = clip_points(s3_in, proxy_video, blobs_path, calib, top_result["manifest"], hit_poses, jev)
     for u in uploads:
         u.result()
     upload_pool.shutdown()
@@ -1138,6 +1170,9 @@ def run():
             # Sideways ball jumps per second: two balls in the air, i.e.
             # warm-up dinking (src/two_ball.py); absent if not measured.
             **({"two_ball_rate": two_ball[clip["file"]]} if clip["file"] in two_ball else {}),
+            # P(real point) from the frozen point model and the features it read (src/point_model.py);
+            # absent if not measured. Shadow only: nothing ranks by it yet.
+            **({"point": points[clip["file"]]} if clip["file"] in points else {}),
         })
 
     # Retried, not best-effort: every reel above is already in R2 and this
