@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:31227a21-30ff-403e-bae1-dcbc7f930677",
+  "serialNumber": "urn:uuid:4f8e3453-4f46-49e2-9237-05d93cac2aa4",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-16T10:10:30.647Z",
+    "timestamp": "2026-12-10T03:15:02.351Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -19,14 +19,14 @@
       }
     ],
     "component": {
-      "bom-ref": "pic-vision-desktop@1.12.0",
+      "bom-ref": "pic-vision-desktop@1.18.2",
       "type": "library",
       "name": "desktop",
-      "version": "1.12.0",
+      "version": "1.18.2",
       "scope": "required",
       "author": "picvision ai",
       "description": "Venue owner desktop client: camera discovery/management for pic-vision (STRATEGY.md \u00a75)",
-      "purl": "pkg:npm/pic-vision-desktop@1.12.0",
+      "purl": "pkg:npm/pic-vision-desktop@1.18.2",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -2685,14 +2685,14 @@
       ]
     },
     {
-      "bom-ref": "minimatch@11.0.8",
+      "bom-ref": "minimatch@11.0.12",
       "type": "library",
       "name": "minimatch",
-      "version": "11.0.8",
+      "version": "11.0.12",
       "scope": "optional",
       "author": "Isaac Z. Schlueter",
       "description": "a glob matcher in javascript",
-      "purl": "pkg:npm/minimatch@11.0.8",
+      "purl": "pkg:npm/minimatch@11.0.12",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -2706,7 +2706,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.8.tgz"
+          "url": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.12.tgz"
         },
         {
           "type": "vcs",
@@ -2724,7 +2724,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "9c542e6124d5ac6bf2b15069b39221fb405d9d814dfc28f70bcd7aafafa9ef22be147ad52c61383b837d005c3292b94d96f3361d8b7e45a775522ae8ea1f3c22"
+          "content": "746ca8836f2f8669c0157668bd86758361d16685815e255290d4adb411a43d4ff5bb7dc937b657fe263ec6c5dbac371392415f786f642eb27cf48b8766fa3146"
         }
       ],
       "licenses": [
@@ -9330,14 +9330,14 @@
       ]
     },
     {
-      "bom-ref": "cross-spawn@7.0.6",
+      "bom-ref": "cross-spawn@7.1.2",
       "type": "library",
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.2",
       "scope": "optional",
       "author": "Andr\u00e9 Cruz",
       "description": "Cross platform child_process#spawn and child_process#spawnSync",
-      "purl": "pkg:npm/cross-spawn@7.0.6",
+      "purl": "pkg:npm/cross-spawn@7.1.2",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -9351,7 +9351,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz"
+          "url": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz"
         },
         {
           "type": "vcs",
@@ -9369,7 +9369,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "b95d903963f69d6ceccb668ca7c69189b862f5d9731791e0879487681f4e893184c834e2249cb1d2ecb9d505ddc966ed00736e6b85c9cd429c6b73b3294777bc"
+          "content": "f013cadabfac2960bcb038a74702f0ac532ada55d3041c33618101f4b882ce77ccbab3a2e053af41f96add738b186f873dd3125697be93fb3debe02d0c43a03e"
         }
       ],
       "licenses": [
@@ -10691,14 +10691,14 @@
       ]
     },
     {
-      "bom-ref": "electron@44.11.3",
+      "bom-ref": "electron@44.12.2",
       "type": "library",
       "name": "electron",
-      "version": "44.11.3",
+      "version": "44.12.2",
       "scope": "optional",
       "author": "Electron Community",
       "description": "Build cross platform desktop apps with JavaScript, HTML, and CSS",
-      "purl": "pkg:npm/electron@44.11.3",
+      "purl": "pkg:npm/electron@44.12.2",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -10712,7 +10712,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/electron/-/electron-44.11.3.tgz"
+          "url": "https://registry.npmjs.org/electron/-/electron-44.12.2.tgz"
         },
         {
           "type": "vcs",
@@ -10730,7 +10730,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "c95cc904033b85f2bf8240f72c7bc50f881f1cb8f57fa70bdf2620cd7f291d0c96cb3f14f454df4e3f56385770ccb8f9b5afbfa082830f806c0532d88856b64e"
+          "content": "8e6de385ce91e0dc22ec269ef55ffc05f903a6deb63e2c18c9694f48dd7498f469eeefb159294f71d76c62c313d261a5ec66dd9491df5513a8f95afcdfdd77d8"
         }
       ],
       "licenses": [
@@ -12055,14 +12055,14 @@
       ]
     },
     {
-      "bom-ref": "minimatch@11.0.8",
+      "bom-ref": "minimatch@11.0.12",
       "type": "library",
       "name": "minimatch",
-      "version": "11.0.8",
+      "version": "11.0.12",
       "scope": "optional",
       "author": "Isaac Z. Schlueter",
       "description": "a glob matcher in javascript",
-      "purl": "pkg:npm/minimatch@11.0.8",
+      "purl": "pkg:npm/minimatch@11.0.12",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -12076,7 +12076,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.8.tgz"
+          "url": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.12.tgz"
         },
         {
           "type": "vcs",
@@ -12094,7 +12094,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "9c542e6124d5ac6bf2b15069b39221fb405d9d814dfc28f70bcd7aafafa9ef22be147ad52c61383b837d005c3292b94d96f3361d8b7e45a775522ae8ea1f3c22"
+          "content": "746ca8836f2f8669c0157668bd86758361d16685815e255290d4adb411a43d4ff5bb7dc937b657fe263ec6c5dbac371392415f786f642eb27cf48b8766fa3146"
         }
       ],
       "licenses": [
@@ -22005,14 +22005,14 @@
       ]
     },
     {
-      "bom-ref": "tar@7.5.23",
+      "bom-ref": "tar@7.5.24",
       "type": "library",
       "name": "tar",
-      "version": "7.5.23",
+      "version": "7.5.24",
       "scope": "optional",
       "author": "Isaac Z. Schlueter",
       "description": "tar for node",
-      "purl": "pkg:npm/tar@7.5.23",
+      "purl": "pkg:npm/tar@7.5.24",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -22026,7 +22026,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/tar/-/tar-7.5.23.tgz"
+          "url": "https://registry.npmjs.org/tar/-/tar-7.5.24.tgz"
         },
         {
           "type": "vcs",
@@ -22044,7 +22044,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "964ba4cdda069e06472595f15b84bf138169f608530e5c995eb40644da09fcb5ef0ca717513ab6b20e7241eef8a68ed5a1e6ba9ff20dd3dfb013f42f24c8a27c"
+          "content": "b68fcec6e0a4e4379538d7238ce0d3eda7a846ae4d20f3e57cf734b4d30bfb02e59dfeaee41709cfded4ba4bf7a53de3ce8ae416151ebf296402206bf99995db"
         }
       ],
       "licenses": [
@@ -24056,11 +24056,11 @@
     },
     {
       "type": "platform",
-      "bom-ref": "electron-bundled-nodejs@24.22.2",
+      "bom-ref": "electron-bundled-nodejs@24.23.0",
       "name": "node.js",
-      "version": "24.22.2",
-      "cpe": "cpe:2.3:a:nodejs:node.js:24.22.2:*:*:*:*:*:*:*",
-      "description": "Bundled inside Electron 44.11.3 (desktop 1.12.0); not an npm package",
+      "version": "24.23.0",
+      "cpe": "cpe:2.3:a:nodejs:node.js:24.23.0:*:*:*:*:*:*:*",
+      "description": "Bundled inside Electron 44.12.2 (desktop 1.18.2 + this change); not an npm package",
       "properties": [
         {
           "name": "picvision:runtime:addedManually",
@@ -24074,7 +24074,7 @@
       "name": "chromium",
       "version": "152.0.7977.169",
       "cpe": "cpe:2.3:a:google:chrome:152.0.7977.169:*:*:*:*:*:*:*",
-      "description": "Bundled inside Electron 44.11.3 (desktop 1.12.0); not an npm package",
+      "description": "Bundled inside Electron 44.12.2 (desktop 1.18.2 + this change); not an npm package",
       "properties": [
         {
           "name": "picvision:runtime:addedManually",
@@ -24085,7 +24085,7 @@
   ],
   "dependencies": [
     {
-      "ref": "pic-vision-desktop@1.12.0",
+      "ref": "pic-vision-desktop@1.18.2",
       "dependsOn": [
         "@fontsource/archivo@5.3.0",
         "@phosphor-icons/web@2.1.2",
@@ -24098,7 +24098,7 @@
         "posthog-node@5.51.6",
         "@vitejs/plugin-react@4.7.0",
         "concurrently@9.2.5",
-        "electron@44.11.3",
+        "electron@44.12.2",
         "electron-builder@26.18.1",
         "eslint@10.15.0",
         "globals@17.12.0",
@@ -24482,11 +24482,11 @@
       "dependsOn": [
         "@eslint/object-schema@3.0.5",
         "debug@4.4.3",
-        "minimatch@11.0.8"
+        "minimatch@11.0.12"
       ]
     },
     {
-      "ref": "minimatch@11.0.8",
+      "ref": "minimatch@11.0.12",
       "dependsOn": [
         "@isaacs/nonrecursive-glob-match@1.1.0",
         "brace-expansion@5.0.13"
@@ -24619,7 +24619,7 @@
     {
       "ref": "@malept/cross-spawn-promise@2.0.0",
       "dependsOn": [
-        "cross-spawn@7.0.6"
+        "cross-spawn@7.1.2"
       ]
     },
     {
@@ -24949,7 +24949,7 @@
         "proper-lockfile@4.1.2",
         "resedit@1.7.2",
         "semver@7.7.4",
-        "tar@7.5.23",
+        "tar@7.5.24",
         "temp-file@3.4.0",
         "tiny-async-pool@1.3.0",
         "unzipper@0.12.5",
@@ -25108,7 +25108,7 @@
       "dependsOn": [
         "@types/debug@4.1.13",
         "chalk@4.1.2",
-        "cross-spawn@7.0.6",
+        "cross-spawn@7.1.2",
         "debug@4.4.3",
         "fs-extra@10.1.0",
         "http-proxy-agent@7.0.2",
@@ -25302,7 +25302,7 @@
       "dependsOn": []
     },
     {
-      "ref": "cross-spawn@7.0.6",
+      "ref": "cross-spawn@7.1.2",
       "dependsOn": [
         "path-key@3.1.1",
         "shebang-command@2.0.0",
@@ -25465,12 +25465,12 @@
       ]
     },
     {
-      "ref": "electron@44.11.3",
+      "ref": "electron@44.12.2",
       "dependsOn": [
         "@electron-internal/extract-zip@1.0.5",
         "@electron/get@5.1.0",
         "@types/node@24.13.3",
-        "electron-bundled-nodejs@24.22.2",
+        "electron-bundled-nodejs@24.23.0",
         "electron-bundled-chromium@152.0.7977.169"
       ]
     },
@@ -25625,7 +25625,7 @@
         "@humanwhocodes/retry@0.4.3",
         "@types/estree@1.0.9",
         "ajv@6.15.0",
-        "cross-spawn@7.0.6",
+        "cross-spawn@7.1.2",
         "debug@4.4.3",
         "escape-string-regexp@4.0.0",
         "eslint-scope@9.1.2",
@@ -25641,7 +25641,7 @@
         "imurmurhash@0.1.4",
         "is-glob@4.0.3",
         "json-stable-stringify-without-jsonify@1.0.1",
-        "minimatch@11.0.8",
+        "minimatch@11.0.12",
         "natural-compare@1.4.0",
         "optionator@0.9.4"
       ]
@@ -25673,7 +25673,7 @@
       "dependsOn": []
     },
     {
-      "ref": "minimatch@11.0.8",
+      "ref": "minimatch@11.0.12",
       "dependsOn": [
         "@isaacs/nonrecursive-glob-match@1.1.0",
         "brace-expansion@5.0.13"
@@ -26303,7 +26303,7 @@
         "nopt@9.0.0",
         "proc-log@6.1.0",
         "semver@7.8.6",
-        "tar@7.5.23",
+        "tar@7.5.24",
         "tinyglobby@0.2.17",
         "undici@6.29.1",
         "which@6.0.1"
@@ -26758,7 +26758,7 @@
       ]
     },
     {
-      "ref": "tar@7.5.23",
+      "ref": "tar@7.5.24",
       "dependsOn": [
         "@isaacs/fs-minipass@4.0.1",
         "chownr@3.0.0",

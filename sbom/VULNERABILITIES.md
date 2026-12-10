@@ -1,7 +1,46 @@
 # Dependency inventory & vulnerability scan
 
-- **Scanned:** 2026-11-16, every component at its `main` (pic-vision `67dd5b4`, console, share app and website `main` of the same day)
-- **Previous scan:** 2026-10-22 (history kept below)
+- **Scanned:** 2026-12-10, every component at its `main` (pic-vision `1bf4199`, console `6364560`, share app `625f7d9`, website `489a391`)
+- **Previous scans:** 2026-11-16 and 2026-10-22 (kept below)
+
+## 2026-12-10 scan
+
+Same tools and scope as 2026-11-16 (table below). New this time: the console's
+**build-only** packages were scanned too, not only production ones.
+
+| Component | Critical | High | Moderate | After the fixes (branches, not merged) |
+|---|---:|---:|---:|---|
+| Python pipeline (71 packages) | 0 | 0 | 0 | — |
+| Desktop: ships | 0 | 0 | 0 | — |
+| Desktop: bundled Electron 44.11.3 (Node 24.22.2) | — | — | — | **Electron 44.12.2** (Node 24.23.0, Chromium unchanged): picks up the Node 2026-11-11 security release |
+| Desktop: build only | 1 | 1 | 11 | `cross-spawn` critical fixed (`npm audit fix`); `tar` high and 11 moderate need electron-builder / tar majors (see History, still open) |
+| Console: production | 0 | 1 | 0 | **0**: `dompurify >= 3.5.0` override (GHSA-hrxw-jjj6-2g2j, via `posthog-js`) |
+| Console: build only | 2 | 33 | 50 | wrangler ^4.171.0 and postcss ^8.5.34; left: `shadcn` (86, only its stylesheet is imported) and `@opennextjs/cloudflare` (17, its express-based local server) |
+| Orchestrator: runtime / build | 0 / 0 | 0 / 3 | 0 / 0 | build **0**: wrangler ^4.171.0 (miniflare > ws, dev server) |
+| Share app: production | 0 | 0 | 0 | — |
+| Website: production | 0 | 1 | 0 | **0**: same `dompurify` override |
+
+Why overrides and the oldest fixed release rather than the newest: the newest
+`posthog-js` (12-09) and `wrangler` (12-08) were days old, younger than the web
+repos' minimum release age; wrangler builds what is deployed to production.
+
+**Still open, Node 2026-12-09 security release** (24.24.0, 17 CVEs incl. an HTTP/2
+use-after-free crash and TLS client-certificate issues): no Electron release bundles
+it yet. Exposure is low for the desktop: these hit HTTP/2 and TLS *servers*, and its
+only server (live view, `electron/liveview.js`) is plain HTTP/1 on `127.0.0.1`. Take
+the first Electron 44 release that bundles Node >= 24.24.0.
+
+**Verified:** desktop `npm test` 489/489 with Electron 44.12.2 (installed binary
+reports node 24.23.0, chrome 152.0.7977.169); console `pnpm test` 535/535 and
+`next build`; orchestrator typecheck, `npm test` 226 pass / 3 skipped, `wrangler deploy
+--dry-run`; website `next build`. The installed-artifact gate (desktop release
+candidate on the operator's Mac) is still required before tagging.
+
+**Follow-ups:** copy `shadcn/tailwind.css` into the console and drop `shadcn`
+(removes 86 build-only findings); electron-builder major (removes `tar` and the
+11 moderate).
+
+The 2026-11-16 sections below are kept as they were.
 
 ## Scope
 
@@ -257,8 +296,8 @@ pnpm sbom --sbom-format cyclonedx --prod > <pic-vision>/sbom/sbom-<console|share
 > **Node.js** (`cpe:2.3:a:nodejs:node.js:<ver>`) and **Chromium** (`cpe:2.3:a:google:chrome:<ver>`), both
 > marked `picvision:runtime:addedManually=true`, edged under `electron@<ver>` in `sbom-desktop.cdx.json`
 > and under the app root in `sbom-desktop-runtime.cdx.json` (electron is dev-scoped, so absent there).
-> Get the versions for the installed Electron from <https://releases.electronjs.org/release/v44.10.0>
-> (currently Node 24.22.1, Chromium 152.0.7977.169). When you bump Electron, update these two versions.
+> Get the versions for the installed Electron from <https://releases.electronjs.org/release/v44.12.2>
+> (currently Node 24.23.0, Chromium 152.0.7977.169). When you bump Electron, update these two versions.
 
 Longer-term: `ultralytics` is the **retired YOLO path** (`CLAUDE.md`, Pipeline state). Removing it from
 `requirements.txt` would drop the pillow/torchvision/matplotlib surface entirely — then the `pillow`

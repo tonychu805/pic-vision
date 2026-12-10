@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.7.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.7",
-  "serialNumber": "urn:uuid:6e86413b-435d-48fc-b825-a2cc6c531ac0",
+  "serialNumber": "urn:uuid:7911669f-cecf-4686-9fe8-dd066f641dbd",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-16T10:17:29.408Z",
+    "timestamp": "2026-12-10T03:15:04.303Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -71,6 +71,51 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/aws/aws-sdk-js-v3/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "react",
+      "version": "1.5.0",
+      "purl": "pkg:npm/%40base-ui/react@1.5.0",
+      "bom-ref": "pkg:npm/%40base-ui/react@1.5.0",
+      "group": "@base-ui",
+      "description": "Base UI is a library of headless ('unstyled') React components and low-level hooks. You gain complete control over your app's CSS and accessibility features.",
+      "authors": [
+        {
+          "name": "MUI Team"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@base-ui/react/-/react-1.5.0.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "cf581202571e775c98fa233e9870c4b48903f1423711bb39d8cb813f1bd5e9fe6146eb64fb1bc21ffc2e07b843a83ccaf491b9168333e6786baad4acd708edd4"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://base-ui.com"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/mui/base-ui.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/mui/base-ui/issues"
         }
       ]
     },
@@ -160,51 +205,6 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/aws/aws-sdk-js-v3/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "react",
-      "version": "1.5.0",
-      "purl": "pkg:npm/%40base-ui/react@1.5.0",
-      "bom-ref": "pkg:npm/%40base-ui/react@1.5.0",
-      "group": "@base-ui",
-      "description": "Base UI is a library of headless ('unstyled') React components and low-level hooks. You gain complete control over your app's CSS and accessibility features.",
-      "authors": [
-        {
-          "name": "MUI Team"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@base-ui/react/-/react-1.5.0.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "cf581202571e775c98fa233e9870c4b48903f1423711bb39d8cb813f1bd5e9fe6146eb64fb1bc21ffc2e07b843a83ccaf491b9168333e6786baad4acd708edd4"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://base-ui.com"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/mui/base-ui.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/mui/base-ui/issues"
         }
       ]
     },
@@ -426,6 +426,45 @@
     },
     {
       "type": "library",
+      "name": "react",
+      "version": "19.2.4",
+      "purl": "pkg:npm/react@19.2.4",
+      "bom-ref": "pkg:npm/react@19.2.4",
+      "description": "React is a JavaScript library for building user interfaces.",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/react/-/react-19.2.4.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "f677e9da16290b03a300dfbc4d914686d584c20bd61d7a84487f2a4fcf404ff956925a4b38ddb62dcf2912d9e9b19cfb5666b069b494d200a39e3f1a0b47ae1d"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://react.dev/"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/facebook/react.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/facebook/react/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "react-dom",
       "version": "19.2.4",
       "purl": "pkg:npm/react-dom@19.2.4",
@@ -465,11 +504,11 @@
     },
     {
       "type": "library",
-      "name": "react",
-      "version": "19.2.4",
-      "purl": "pkg:npm/react@19.2.4",
-      "bom-ref": "pkg:npm/react@19.2.4",
-      "description": "React is a JavaScript library for building user interfaces.",
+      "name": "server-only",
+      "version": "0.0.1",
+      "purl": "pkg:npm/server-only@0.0.1",
+      "bom-ref": "pkg:npm/server-only@0.0.1",
+      "description": "This is a marker package to indicate that a module can only be used in Server Components.",
       "licenses": [
         {
           "license": {
@@ -480,21 +519,17 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/react/-/react-19.2.4.tgz",
+          "url": "https://registry.npmjs.org/server-only/-/server-only-0.0.1.tgz",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "f677e9da16290b03a300dfbc4d914686d584c20bd61d7a84487f2a4fcf404ff956925a4b38ddb62dcf2912d9e9b19cfb5666b069b494d200a39e3f1a0b47ae1d"
+              "content": "a9ea4cc7627101ae638dfcf11bbf723cfabef01b854e81ddd619bb908f99e3302ad5fb5088fec77313210c322dadbb7055e2e0fdc6362672a7adc1649a2b3034"
             }
           ]
         },
         {
           "type": "website",
-          "url": "https://react.dev/"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/facebook/react.git"
+          "url": "https://reactjs.org/"
         },
         {
           "type": "issue-tracker",
@@ -548,50 +583,6 @@
     },
     {
       "type": "library",
-      "name": "tw-animate-css",
-      "version": "1.4.0",
-      "purl": "pkg:npm/tw-animate-css@1.4.0",
-      "bom-ref": "pkg:npm/tw-animate-css@1.4.0",
-      "description": "TailwindCSS v4.0 compatible replacement for `tailwindcss-animate`.",
-      "authors": [
-        {
-          "name": "Luca Bosin"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/tw-animate-css/-/tw-animate-css-1.4.0.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "edbce23a546a1f4849c7cd21ff799b89c2d6ee8f2a2ec1f9f9168b476b7e3873370f426558638340a4387316caed696f994c69723e8a82ee842aa8eb1857b741"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/Wombosvideo/tw-animate-css#readme"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/Wombosvideo/tw-animate-css.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/Wombosvideo/tw-animate-css/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "checksums",
       "version": "3.1000.29",
       "purl": "pkg:npm/%40aws-sdk/checksums@3.1000.29",
@@ -637,6 +628,50 @@
     },
     {
       "type": "library",
+      "name": "tw-animate-css",
+      "version": "1.4.0",
+      "purl": "pkg:npm/tw-animate-css@1.4.0",
+      "bom-ref": "pkg:npm/tw-animate-css@1.4.0",
+      "description": "TailwindCSS v4.0 compatible replacement for `tailwindcss-animate`.",
+      "authors": [
+        {
+          "name": "Luca Bosin"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tw-animate-css/-/tw-animate-css-1.4.0.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "edbce23a546a1f4849c7cd21ff799b89c2d6ee8f2a2ec1f9f9168b476b7e3873370f426558638340a4387316caed696f994c69723e8a82ee842aa8eb1857b741"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/Wombosvideo/tw-animate-css#readme"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/Wombosvideo/tw-animate-css.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/Wombosvideo/tw-animate-css/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "core",
       "version": "3.977.9",
       "purl": "pkg:npm/%40aws-sdk/core@3.977.9",
@@ -669,6 +704,50 @@
         {
           "type": "website",
           "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/core"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/aws/aws-sdk-js-v3.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/aws/aws-sdk-js-v3/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "middleware-sdk-s3",
+      "version": "3.972.75",
+      "purl": "pkg:npm/%40aws-sdk/middleware-sdk-s3@3.972.75",
+      "bom-ref": "pkg:npm/%40aws-sdk/middleware-sdk-s3@3.972.75",
+      "group": "@aws-sdk",
+      "authors": [
+        {
+          "name": "AWS SDK for JavaScript Team"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@aws-sdk/middleware-sdk-s3/-/middleware-sdk-s3-3.972.75.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "c0c22c36e99154a68d30a86f53fb3d56b744c04f12ea04b35e9e11ca0146e4110c9c69245dff1c8e1f337fb70a241a540e9a935aac1bcf98ac120a7dac7e8b9e"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/middleware-sdk-s3"
         },
         {
           "type": "vcs",
@@ -727,10 +806,10 @@
     },
     {
       "type": "library",
-      "name": "middleware-sdk-s3",
-      "version": "3.972.75",
-      "purl": "pkg:npm/%40aws-sdk/middleware-sdk-s3@3.972.75",
-      "bom-ref": "pkg:npm/%40aws-sdk/middleware-sdk-s3@3.972.75",
+      "name": "signature-v4-multi-region",
+      "version": "3.996.46",
+      "purl": "pkg:npm/%40aws-sdk/signature-v4-multi-region@3.996.46",
+      "bom-ref": "pkg:npm/%40aws-sdk/signature-v4-multi-region@3.996.46",
       "group": "@aws-sdk",
       "authors": [
         {
@@ -747,17 +826,17 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@aws-sdk/middleware-sdk-s3/-/middleware-sdk-s3-3.972.75.tgz",
+          "url": "https://registry.npmjs.org/@aws-sdk/signature-v4-multi-region/-/signature-v4-multi-region-3.996.46.tgz",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "c0c22c36e99154a68d30a86f53fb3d56b744c04f12ea04b35e9e11ca0146e4110c9c69245dff1c8e1f337fb70a241a540e9a935aac1bcf98ac120a7dac7e8b9e"
+              "content": "2fedb1653c9eff64fde9fde5c02c2cd19c3a186d891d95bd7bc16956018179e13148ac9ea19e82591a419a5ffb0cd88afcedba8eb80f33d17e032f15920cd459"
             }
           ]
         },
         {
           "type": "website",
-          "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/middleware-sdk-s3"
+          "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages/signature-v4-multi-region"
         },
         {
           "type": "vcs",
@@ -803,50 +882,6 @@
         {
           "type": "website",
           "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/types"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/aws/aws-sdk-js-v3.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/aws/aws-sdk-js-v3/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "signature-v4-multi-region",
-      "version": "3.996.46",
-      "purl": "pkg:npm/%40aws-sdk/signature-v4-multi-region@3.996.46",
-      "bom-ref": "pkg:npm/%40aws-sdk/signature-v4-multi-region@3.996.46",
-      "group": "@aws-sdk",
-      "authors": [
-        {
-          "name": "AWS SDK for JavaScript Team"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@aws-sdk/signature-v4-multi-region/-/signature-v4-multi-region-3.996.46.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "2fedb1653c9eff64fde9fde5c02c2cd19c3a186d891d95bd7bc16956018179e13148ac9ea19e82591a419a5ffb0cd88afcedba8eb80f33d17e032f15920cd459"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages/signature-v4-multi-region"
         },
         {
           "type": "vcs",
@@ -994,50 +1029,6 @@
     },
     {
       "type": "library",
-      "name": "tslib",
-      "version": "2.8.1",
-      "purl": "pkg:npm/tslib@2.8.1",
-      "bom-ref": "pkg:npm/tslib@2.8.1",
-      "description": "Runtime library for TypeScript helper functions",
-      "authors": [
-        {
-          "name": "Microsoft Corp."
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "0BSD"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/tslib/-/tslib-2.8.1.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "a0916ef781d06fe29576e49440bef09e99aa9df98bb0e03f9c087a6fa107d30084a0ad3f98f79753a737c0a0d5f373243ae1cf447b525ca294f7d2016b34bfdb"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://www.typescriptlang.org/"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/Microsoft/tslib.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/Microsoft/TypeScript/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "types",
       "version": "4.17.2",
       "purl": "pkg:npm/%40smithy/types@4.17.2",
@@ -1082,45 +1073,45 @@
     },
     {
       "type": "library",
-      "name": "cookie",
-      "version": "1.1.1",
-      "purl": "pkg:npm/cookie@1.1.1",
-      "bom-ref": "pkg:npm/cookie@1.1.1",
-      "description": "HTTP server cookie parsing and serialization",
+      "name": "tslib",
+      "version": "2.8.1",
+      "purl": "pkg:npm/tslib@2.8.1",
+      "bom-ref": "pkg:npm/tslib@2.8.1",
+      "description": "Runtime library for TypeScript helper functions",
       "authors": [
         {
-          "name": "Roman Shtylman"
+          "name": "Microsoft Corp."
         }
       ],
       "licenses": [
         {
           "license": {
-            "id": "MIT"
+            "id": "0BSD"
           }
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/cookie/-/cookie-1.1.1.tgz",
+          "url": "https://registry.npmjs.org/tslib/-/tslib-2.8.1.tgz",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "7a2f00a2cee36b4c1e469173267100f541c9ffb5d09aa8256d1c277f60138dc07d5aaf3be15287f647e38e2acce94854dbf1397c561a77297284595d72a4a275"
+              "content": "a0916ef781d06fe29576e49440bef09e99aa9df98bb0e03f9c087a6fa107d30084a0ad3f98f79753a737c0a0d5f373243ae1cf447b525ca294f7d2016b34bfdb"
             }
           ]
         },
         {
           "type": "website",
-          "url": "https://github.com/jshttp/cookie#readme"
+          "url": "https://www.typescriptlang.org/"
         },
         {
           "type": "vcs",
-          "url": "git+https://github.com/jshttp/cookie.git"
+          "url": "git+https://github.com/Microsoft/tslib.git"
         },
         {
           "type": "issue-tracker",
-          "url": "https://github.com/jshttp/cookie/issues"
+          "url": "https://github.com/Microsoft/TypeScript/issues"
         }
       ]
     },
@@ -1430,51 +1421,6 @@
     },
     {
       "type": "library",
-      "name": "auth-js",
-      "version": "2.114.0",
-      "purl": "pkg:npm/%40supabase/auth-js@2.114.0",
-      "bom-ref": "pkg:npm/%40supabase/auth-js@2.114.0",
-      "group": "@supabase",
-      "description": "Official SDK for Supabase Auth",
-      "authors": [
-        {
-          "name": "Supabase"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@supabase/auth-js/-/auth-js-2.114.0.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "ee9740137d581f29ccd5bdab6eb6d5b50738ba0e4b714bc04def6edc46b394264c63a8daafb6792472658fbfea70ee59e8a0184f6eac4ebe66bd51de3deb82fe"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/supabase/supabase-js/tree/master/packages/core/auth-js"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/supabase/supabase-js.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/supabase/supabase-js/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "date-fns",
       "version": "4.1.0",
       "purl": "pkg:npm/date-fns@4.1.0",
@@ -1514,6 +1460,50 @@
     },
     {
       "type": "library",
+      "name": "cookie",
+      "version": "1.1.1",
+      "purl": "pkg:npm/cookie@1.1.1",
+      "bom-ref": "pkg:npm/cookie@1.1.1",
+      "description": "HTTP server cookie parsing and serialization",
+      "authors": [
+        {
+          "name": "Roman Shtylman"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/cookie/-/cookie-1.1.1.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "7a2f00a2cee36b4c1e469173267100f541c9ffb5d09aa8256d1c277f60138dc07d5aaf3be15287f647e38e2acce94854dbf1397c561a77297284595d72a4a275"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/jshttp/cookie#readme"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/jshttp/cookie.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/jshttp/cookie/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "functions-js",
       "version": "2.114.0",
       "purl": "pkg:npm/%40supabase/functions-js@2.114.0",
@@ -1546,6 +1536,51 @@
         {
           "type": "website",
           "url": "https://github.com/supabase/supabase-js/tree/master/packages/core/functions-js"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/supabase/supabase-js.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/supabase/supabase-js/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "auth-js",
+      "version": "2.114.0",
+      "purl": "pkg:npm/%40supabase/auth-js@2.114.0",
+      "bom-ref": "pkg:npm/%40supabase/auth-js@2.114.0",
+      "group": "@supabase",
+      "description": "Official SDK for Supabase Auth",
+      "authors": [
+        {
+          "name": "Supabase"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@supabase/auth-js/-/auth-js-2.114.0.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "ee9740137d581f29ccd5bdab6eb6d5b50738ba0e4b714bc04def6edc46b394264c63a8daafb6792472658fbfea70ee59e8a0184f6eac4ebe66bd51de3deb82fe"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/supabase/supabase-js/tree/master/packages/core/auth-js"
         },
         {
           "type": "vcs",
@@ -1649,51 +1684,6 @@
     },
     {
       "type": "library",
-      "name": "realtime-js",
-      "version": "2.114.0",
-      "purl": "pkg:npm/%40supabase/realtime-js@2.114.0",
-      "bom-ref": "pkg:npm/%40supabase/realtime-js@2.114.0",
-      "group": "@supabase",
-      "description": "Listen to realtime updates to your PostgreSQL database",
-      "authors": [
-        {
-          "name": "Supabase"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@supabase/realtime-js/-/realtime-js-2.114.0.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "81292e42b33f7ad025527c3d60c0c0d9efa234c08b7b37f4207c8ece67ad3aacbd28fb067b60b7a6e4ddff8c5a962ae7928fa9dc1132905565887698db25d5af"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/supabase/supabase-js/tree/master/packages/core/realtime-js"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/supabase/supabase-js.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/supabase/supabase-js/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "env",
       "version": "16.4.6",
       "purl": "pkg:npm/%40next/env@16.4.6",
@@ -1734,6 +1724,51 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/vercel/next.js/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "realtime-js",
+      "version": "2.114.0",
+      "purl": "pkg:npm/%40supabase/realtime-js@2.114.0",
+      "bom-ref": "pkg:npm/%40supabase/realtime-js@2.114.0",
+      "group": "@supabase",
+      "description": "Listen to realtime updates to your PostgreSQL database",
+      "authors": [
+        {
+          "name": "Supabase"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@supabase/realtime-js/-/realtime-js-2.114.0.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "81292e42b33f7ad025527c3d60c0c0d9efa234c08b7b37f4207c8ece67ad3aacbd28fb067b60b7a6e4ddff8c5a962ae7928fa9dc1132905565887698db25d5af"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/supabase/supabase-js/tree/master/packages/core/realtime-js"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/supabase/supabase-js.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/supabase/supabase-js/issues"
         }
       ]
     },
@@ -1823,50 +1858,6 @@
     },
     {
       "type": "library",
-      "name": "caniuse-lite",
-      "version": "1.0.30001769",
-      "purl": "pkg:npm/caniuse-lite@1.0.30001769",
-      "bom-ref": "pkg:npm/caniuse-lite@1.0.30001769",
-      "description": "A smaller version of caniuse-db, with only the essentials!",
-      "authors": [
-        {
-          "name": "Ben Briggs"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "CC-BY-4.0"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/caniuse-lite/-/caniuse-lite-1.0.30001769.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "0427c52f5b078a342504658132e272859521ce8ef07abe6c563f61a9e901ffbc67d18a72fa9111fde7426109b87b16d78f85a2c921a9e343fc52e4e1eb0d6cae"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/browserslist/caniuse-lite#readme"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/browserslist/caniuse-lite.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/browserslist/caniuse-lite/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "postcss",
       "version": "8.5.23",
       "purl": "pkg:npm/postcss@8.5.23",
@@ -1906,6 +1897,50 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/postcss/postcss/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "caniuse-lite",
+      "version": "1.0.30001769",
+      "purl": "pkg:npm/caniuse-lite@1.0.30001769",
+      "bom-ref": "pkg:npm/caniuse-lite@1.0.30001769",
+      "description": "A smaller version of caniuse-db, with only the essentials!",
+      "authors": [
+        {
+          "name": "Ben Briggs"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/caniuse-lite/-/caniuse-lite-1.0.30001769.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "0427c52f5b078a342504658132e272859521ce8ef07abe6c563f61a9e901ffbc67d18a72fa9111fde7426109b87b16d78f85a2c921a9e343fc52e4e1eb0d6cae"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/browserslist/caniuse-lite#readme"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/browserslist/caniuse-lite.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/browserslist/caniuse-lite/issues"
         }
       ]
     },
@@ -1989,45 +2024,40 @@
     },
     {
       "type": "library",
-      "name": "sharp",
-      "version": "0.35.5",
-      "purl": "pkg:npm/sharp@0.35.5",
-      "bom-ref": "pkg:npm/sharp@0.35.5",
-      "description": "High performance Node.js image processing, the fastest module to resize JPEG, PNG, WebP, GIF, AVIF and TIFF images",
-      "authors": [
-        {
-          "name": "Lovell Fuller"
-        }
-      ],
+      "name": "scheduler",
+      "version": "0.27.0",
+      "purl": "pkg:npm/scheduler@0.27.0",
+      "bom-ref": "pkg:npm/scheduler@0.27.0",
+      "description": "Cooperative scheduler for the browser environment.",
       "licenses": [
         {
           "license": {
-            "id": "Apache-2.0"
+            "id": "MIT"
           }
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/sharp/-/sharp-0.35.5.tgz",
+          "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "6309f83a7cc6ba4a7b08332ba74f11439d182a6bb01b8edbad980854f4ef05a6807d095197282b46a4abc5d0a22fd33e2e5ccb06227af0847542abf31f28c2ee"
+              "content": "78dbfe5ab55b2aed5fdef6d8253ff1b62179b320391cf20cb5ff48818fe72a0d2c5aacc0504bea63fc66ece71973fa9a7cbc7f88ef4580e99e480a78bf9b62fd"
             }
           ]
         },
         {
           "type": "website",
-          "url": "https://sharp.pixelplumbing.com"
+          "url": "https://react.dev/"
         },
         {
           "type": "vcs",
-          "url": "git+https://github.com/lovell/sharp.git"
+          "url": "git+https://github.com/facebook/react.git"
         },
         {
           "type": "issue-tracker",
-          "url": "https://github.com/lovell/sharp/issues"
+          "url": "https://github.com/facebook/react/issues"
         }
       ]
     },
@@ -2078,40 +2108,45 @@
     },
     {
       "type": "library",
-      "name": "scheduler",
-      "version": "0.27.0",
-      "purl": "pkg:npm/scheduler@0.27.0",
-      "bom-ref": "pkg:npm/scheduler@0.27.0",
-      "description": "Cooperative scheduler for the browser environment.",
+      "name": "sharp",
+      "version": "0.35.5",
+      "purl": "pkg:npm/sharp@0.35.5",
+      "bom-ref": "pkg:npm/sharp@0.35.5",
+      "description": "High performance Node.js image processing, the fastest module to resize JPEG, PNG, WebP, GIF, AVIF and TIFF images",
+      "authors": [
+        {
+          "name": "Lovell Fuller"
+        }
+      ],
       "licenses": [
         {
           "license": {
-            "id": "MIT"
+            "id": "Apache-2.0"
           }
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz",
+          "url": "https://registry.npmjs.org/sharp/-/sharp-0.35.5.tgz",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "78dbfe5ab55b2aed5fdef6d8253ff1b62179b320391cf20cb5ff48818fe72a0d2c5aacc0504bea63fc66ece71973fa9a7cbc7f88ef4580e99e480a78bf9b62fd"
+              "content": "6309f83a7cc6ba4a7b08332ba74f11439d182a6bb01b8edbad980854f4ef05a6807d095197282b46a4abc5d0a22fd33e2e5ccb06227af0847542abf31f28c2ee"
             }
           ]
         },
         {
           "type": "website",
-          "url": "https://react.dev/"
+          "url": "https://sharp.pixelplumbing.com"
         },
         {
           "type": "vcs",
-          "url": "git+https://github.com/facebook/react.git"
+          "url": "git+https://github.com/lovell/sharp.git"
         },
         {
           "type": "issue-tracker",
-          "url": "https://github.com/facebook/react/issues"
+          "url": "https://github.com/lovell/sharp/issues"
         }
       ]
     },
@@ -2341,6 +2376,51 @@
     },
     {
       "type": "library",
+      "name": "credential-provider-ini",
+      "version": "3.973.15",
+      "purl": "pkg:npm/%40aws-sdk/credential-provider-ini@3.973.15",
+      "bom-ref": "pkg:npm/%40aws-sdk/credential-provider-ini@3.973.15",
+      "group": "@aws-sdk",
+      "description": "AWS credential provider that sources credentials from ~/.aws/credentials and ~/.aws/config",
+      "authors": [
+        {
+          "name": "AWS SDK for JavaScript Team"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@aws-sdk/credential-provider-ini/-/credential-provider-ini-3.973.15.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "472920eace5c781bb29cc3865a0a28c0ee0dfb6ec97e7a9702755a4ae9d997484e3b55e8752af118dcfab0211b9e64b49407d06432b26f77dbaf8ea04aebfa4a"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-ini"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/aws/aws-sdk-js-v3.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/aws/aws-sdk-js-v3/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "credential-provider-process",
       "version": "3.972.70",
       "purl": "pkg:npm/%40aws-sdk/credential-provider-process@3.972.70",
@@ -2418,51 +2498,6 @@
         {
           "type": "website",
           "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-sso"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/aws/aws-sdk-js-v3.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/aws/aws-sdk-js-v3/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "credential-provider-ini",
-      "version": "3.973.15",
-      "purl": "pkg:npm/%40aws-sdk/credential-provider-ini@3.973.15",
-      "bom-ref": "pkg:npm/%40aws-sdk/credential-provider-ini@3.973.15",
-      "group": "@aws-sdk",
-      "description": "AWS credential provider that sources credentials from ~/.aws/credentials and ~/.aws/config",
-      "authors": [
-        {
-          "name": "AWS SDK for JavaScript Team"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@aws-sdk/credential-provider-ini/-/credential-provider-ini-3.973.15.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "472920eace5c781bb29cc3865a0a28c0ee0dfb6ec97e7a9702755a4ae9d997484e3b55e8752af118dcfab0211b9e64b49407d06432b26f77dbaf8ea04aebfa4a"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-ini"
         },
         {
           "type": "vcs",
@@ -2566,6 +2601,45 @@
     },
     {
       "type": "library",
+      "name": "reselect",
+      "version": "5.2.0",
+      "purl": "pkg:npm/reselect@5.2.0",
+      "bom-ref": "pkg:npm/reselect@5.2.0",
+      "description": "Selectors for Redux.",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/reselect/-/reselect-5.2.0.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "02067750e666dd89dd7eb2783988e0ad3edb9829bfd62aa48ef11f1ffa188f387a3c3daac3842e4f78e39d722ba5db78313a4c5dc94c4f79576e6458f9745a93"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/reduxjs/reselect#readme"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/reduxjs/reselect.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/reduxjs/reselect/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "dom",
       "version": "1.7.6",
       "purl": "pkg:npm/%40floating-ui/dom@1.7.6",
@@ -2606,45 +2680,6 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/floating-ui/floating-ui"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "reselect",
-      "version": "5.2.0",
-      "purl": "pkg:npm/reselect@5.2.0",
-      "bom-ref": "pkg:npm/reselect@5.2.0",
-      "description": "Selectors for Redux.",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/reselect/-/reselect-5.2.0.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "02067750e666dd89dd7eb2783988e0ad3edb9829bfd62aa48ef11f1ffa188f387a3c3daac3842e4f78e39d722ba5db78313a4c5dc94c4f79576e6458f9745a93"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/reduxjs/reselect#readme"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/reduxjs/reselect.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/reduxjs/reselect/issues"
         }
       ]
     },
@@ -2694,50 +2729,6 @@
     },
     {
       "type": "library",
-      "name": "iceberg-js",
-      "version": "0.8.1",
-      "purl": "pkg:npm/iceberg-js@0.8.1",
-      "bom-ref": "pkg:npm/iceberg-js@0.8.1",
-      "description": "A small, framework-agnostic JavaScript/TypeScript client for the Apache Iceberg REST Catalog",
-      "authors": [
-        {
-          "name": "mandarini"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/iceberg-js/-/iceberg-js-0.8.1.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "d5d8554195e17078deefbf7c21533ec68a3fd597557f338c21cf3fae05528a344adfc103a8e2681ae95af4dffc648e510fc413c4d42d2bf1a8ce9afea94a9144"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/supabase/iceberg-js#readme"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/supabase/iceberg-js.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/supabase/iceberg-js/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "phoenix",
       "version": "0.4.5",
       "purl": "pkg:npm/%40supabase/phoenix@0.4.5",
@@ -2778,6 +2769,50 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/supabase/phoenix/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "iceberg-js",
+      "version": "0.8.1",
+      "purl": "pkg:npm/iceberg-js@0.8.1",
+      "bom-ref": "pkg:npm/iceberg-js@0.8.1",
+      "description": "A small, framework-agnostic JavaScript/TypeScript client for the Apache Iceberg REST Catalog",
+      "authors": [
+        {
+          "name": "mandarini"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/iceberg-js/-/iceberg-js-0.8.1.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "d5d8554195e17078deefbf7c21533ec68a3fd597557f338c21cf3fae05528a344adfc103a8e2681ae95af4dffc648e510fc413c4d42d2bf1a8ce9afea94a9144"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/supabase/iceberg-js#readme"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/supabase/iceberg-js.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/supabase/iceberg-js/issues"
         }
       ]
     },
@@ -2950,46 +2985,6 @@
     },
     {
       "type": "library",
-      "name": "colour",
-      "version": "1.1.0",
-      "purl": "pkg:npm/%40img/colour@1.1.0",
-      "bom-ref": "pkg:npm/%40img/colour@1.1.0",
-      "group": "@img",
-      "description": "The ESM-only 'color' package made compatible for use with CommonJS runtimes",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@img/colour/-/colour-1.1.0.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "4ddefaabb8f9ee8fed2d57604bbe3a7180117d2cb193c8847d1c5ec0bf61e0e3336216d6e1301ca69974993e1ecaa5dd761e8bfe3c2833be66a3b8b16bfa4279"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/lovell/colour#readme"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/lovell/colour.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/lovell/colour/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "core",
       "version": "7.29.7",
       "purl": "pkg:npm/%40babel/core@7.29.7",
@@ -3030,6 +3025,46 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/babel/babel/issues?utf8=%E2%9C%93&q=is%3Aissue+label%3A%22pkg%3A%20core%22+is%3Aopen"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "colour",
+      "version": "1.1.0",
+      "purl": "pkg:npm/%40img/colour@1.1.0",
+      "bom-ref": "pkg:npm/%40img/colour@1.1.0",
+      "group": "@img",
+      "description": "The ESM-only 'color' package made compatible for use with CommonJS runtimes",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@img/colour/-/colour-1.1.0.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "4ddefaabb8f9ee8fed2d57604bbe3a7180117d2cb193c8847d1c5ec0bf61e0e3336216d6e1301ca69974993e1ecaa5dd761e8bfe3c2833be66a3b8b16bfa4279"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/lovell/colour#readme"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/lovell/colour.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/lovell/colour/issues"
         }
       ]
     },
@@ -3213,6 +3248,51 @@
     },
     {
       "type": "library",
+      "name": "credential-provider-login",
+      "version": "3.972.77",
+      "purl": "pkg:npm/%40aws-sdk/credential-provider-login@3.972.77",
+      "bom-ref": "pkg:npm/%40aws-sdk/credential-provider-login@3.972.77",
+      "group": "@aws-sdk",
+      "description": "AWS credential provider that sources credentials from aws login cached tokens",
+      "authors": [
+        {
+          "name": "AWS SDK for JavaScript Team"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@aws-sdk/credential-provider-login/-/credential-provider-login-3.972.77.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "25be7dc5f1084a83799a66e703e1d8a9db6b497dc2802b49a287fe5790fcfd3814239e96eb718411de58e7c5a28d4dcebbaf9612068b0f57de5736915d5e480d"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-login"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/aws/aws-sdk-js-v3.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/aws/aws-sdk-js-v3/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "node",
       "version": "24.10.4",
       "purl": "pkg:npm/%40types/node@24.10.4",
@@ -3343,46 +3423,46 @@
     },
     {
       "type": "library",
-      "name": "credential-provider-login",
-      "version": "3.972.77",
-      "purl": "pkg:npm/%40aws-sdk/credential-provider-login@3.972.77",
-      "bom-ref": "pkg:npm/%40aws-sdk/credential-provider-login@3.972.77",
-      "group": "@aws-sdk",
-      "description": "AWS credential provider that sources credentials from aws login cached tokens",
+      "name": "code-frame",
+      "version": "7.29.7",
+      "purl": "pkg:npm/%40babel/code-frame@7.29.7",
+      "bom-ref": "pkg:npm/%40babel/code-frame@7.29.7",
+      "group": "@babel",
+      "description": "Generate errors that contain a code frame that point to source locations.",
       "authors": [
         {
-          "name": "AWS SDK for JavaScript Team"
+          "name": "The Babel Team"
         }
       ],
       "licenses": [
         {
           "license": {
-            "id": "Apache-2.0"
+            "id": "MIT"
           }
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@aws-sdk/credential-provider-login/-/credential-provider-login-3.972.77.tgz",
+          "url": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.29.7.tgz",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "25be7dc5f1084a83799a66e703e1d8a9db6b497dc2802b49a287fe5790fcfd3814239e96eb718411de58e7c5a28d4dcebbaf9612068b0f57de5736915d5e480d"
+              "content": "02ea7b69439fa5b01483644e38937a230e5ff43301973bb4988926fe66a52d014dfd84203b8f300a3d0ac5adec10726f3d5160eec891faa4489f05dddaa8502b"
             }
           ]
         },
         {
           "type": "website",
-          "url": "https://github.com/aws/aws-sdk-js-v3/tree/main/packages-internal/credential-provider-login"
+          "url": "https://babel.dev/docs/en/next/babel-code-frame"
         },
         {
           "type": "vcs",
-          "url": "git+https://github.com/aws/aws-sdk-js-v3.git"
+          "url": "git+https://github.com/babel/babel.git"
         },
         {
           "type": "issue-tracker",
-          "url": "https://github.com/aws/aws-sdk-js-v3/issues"
+          "url": "https://github.com/babel/babel/issues?utf8=%E2%9C%93&q=is%3Aissue+is%3Aopen"
         }
       ]
     },
@@ -3428,51 +3508,6 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/floating-ui/floating-ui"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "code-frame",
-      "version": "7.29.7",
-      "purl": "pkg:npm/%40babel/code-frame@7.29.7",
-      "bom-ref": "pkg:npm/%40babel/code-frame@7.29.7",
-      "group": "@babel",
-      "description": "Generate errors that contain a code frame that point to source locations.",
-      "authors": [
-        {
-          "name": "The Babel Team"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.29.7.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "02ea7b69439fa5b01483644e38937a230e5ff43301973bb4988926fe66a52d014dfd84203b8f300a3d0ac5adec10726f3d5160eec891faa4489f05dddaa8502b"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://babel.dev/docs/en/next/babel-code-frame"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/babel/babel.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/babel/babel/issues?utf8=%E2%9C%93&q=is%3Aissue+is%3Aopen"
         }
       ]
     },
@@ -3748,51 +3783,6 @@
     },
     {
       "type": "library",
-      "name": "types",
-      "version": "7.29.7",
-      "purl": "pkg:npm/%40babel/types@7.29.7",
-      "bom-ref": "pkg:npm/%40babel/types@7.29.7",
-      "group": "@babel",
-      "description": "Babel Types is a Lodash-esque utility library for AST nodes",
-      "authors": [
-        {
-          "name": "The Babel Team"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@babel/types/-/types-7.29.7.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "e33048c693f3a30899a6eb28164c865706a4751254cae1f93f143f3ebaa085f7455966acbe709d3df4171eb7a70da8be8322c046e9598d9a3008e8fa7e34f8a4"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://babel.dev/docs/en/next/babel-types"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/babel/babel.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/babel/babel/issues?utf8=%E2%9C%93&q=is%3Aissue+label%3A%22pkg%3A%20types%22+is%3Aopen"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "traverse",
       "version": "7.29.7",
       "purl": "pkg:npm/%40babel/traverse@7.29.7",
@@ -3833,6 +3823,51 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/babel/babel/issues?utf8=%E2%9C%93&q=is%3Aissue+label%3A%22pkg%3A%20traverse%22+is%3Aopen"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "types",
+      "version": "7.29.7",
+      "purl": "pkg:npm/%40babel/types@7.29.7",
+      "bom-ref": "pkg:npm/%40babel/types@7.29.7",
+      "group": "@babel",
+      "description": "Babel Types is a Lodash-esque utility library for AST nodes",
+      "authors": [
+        {
+          "name": "The Babel Team"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/types/-/types-7.29.7.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "e33048c693f3a30899a6eb28164c865706a4751254cae1f93f143f3ebaa085f7455966acbe709d3df4171eb7a70da8be8322c046e9598d9a3008e8fa7e34f8a4"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://babel.dev/docs/en/next/babel-types"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/babel/babel.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/babel/babel/issues?utf8=%E2%9C%93&q=is%3Aissue+label%3A%22pkg%3A%20types%22+is%3Aopen"
         }
       ]
     },
@@ -4015,50 +4050,6 @@
     },
     {
       "type": "library",
-      "name": "semver",
-      "version": "6.3.1",
-      "purl": "pkg:npm/semver@6.3.1",
-      "bom-ref": "pkg:npm/semver@6.3.1",
-      "description": "The semantic version parser used by npm.",
-      "authors": [
-        {
-          "name": "GitHub Inc."
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-6.3.1.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "051ed5bc30951cefaadb10445ac9314ba0c9135a919dbec3c7352ba206fbd425a849f89c07162c88019df8a9749a6abf329ac6f7202b464cab4314cee978cccc"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/npm/node-semver#readme"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/npm/node-semver.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/npm/node-semver/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "json5",
       "version": "2.2.3",
       "purl": "pkg:npm/json5@2.2.3",
@@ -4103,40 +4094,45 @@
     },
     {
       "type": "library",
-      "name": "undici-types",
-      "version": "7.16.0",
-      "purl": "pkg:npm/undici-types@7.16.0",
-      "bom-ref": "pkg:npm/undici-types@7.16.0",
-      "description": "A stand-alone types package for Undici",
+      "name": "semver",
+      "version": "6.3.1",
+      "purl": "pkg:npm/semver@6.3.1",
+      "bom-ref": "pkg:npm/semver@6.3.1",
+      "description": "The semantic version parser used by npm.",
+      "authors": [
+        {
+          "name": "GitHub Inc."
+        }
+      ],
       "licenses": [
         {
           "license": {
-            "id": "MIT"
+            "id": "ISC"
           }
         }
       ],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/undici-types/-/undici-types-7.16.0.tgz",
+          "url": "https://registry.npmjs.org/semver/-/semver-6.3.1.tgz",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "673f9a6564a3f0b13ace8c43fb1ae387855f9081bc61ae8bbd8919aad5101893d98d8979df2a42694c16aa8ede234c7ae8a046791a3e9a504490c49e499dfc37"
+              "content": "051ed5bc30951cefaadb10445ac9314ba0c9135a919dbec3c7352ba206fbd425a849f89c07162c88019df8a9749a6abf329ac6f7202b464cab4314cee978cccc"
             }
           ]
         },
         {
           "type": "website",
-          "url": "https://undici.nodejs.org"
+          "url": "https://github.com/npm/node-semver#readme"
         },
         {
           "type": "vcs",
-          "url": "git+https://github.com/nodejs/undici.git"
+          "url": "git+https://github.com/npm/node-semver.git"
         },
         {
           "type": "issue-tracker",
-          "url": "https://github.com/nodejs/undici/issues"
+          "url": "https://github.com/npm/node-semver/issues"
         }
       ]
     },
@@ -4182,6 +4178,45 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/babel/babel/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "undici-types",
+      "version": "7.16.0",
+      "purl": "pkg:npm/undici-types@7.16.0",
+      "bom-ref": "pkg:npm/undici-types@7.16.0",
+      "description": "A stand-alone types package for Undici",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/undici-types/-/undici-types-7.16.0.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "673f9a6564a3f0b13ace8c43fb1ae387855f9081bc61ae8bbd8919aad5101893d98d8979df2a42694c16aa8ede234c7ae8a046791a3e9a504490c49e499dfc37"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://undici.nodejs.org"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/nodejs/undici.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/nodejs/undici/issues"
         }
       ]
     },
@@ -4499,51 +4534,6 @@
     },
     {
       "type": "library",
-      "name": "helper-module-imports",
-      "version": "7.29.7",
-      "purl": "pkg:npm/%40babel/helper-module-imports@7.29.7",
-      "bom-ref": "pkg:npm/%40babel/helper-module-imports@7.29.7",
-      "group": "@babel",
-      "description": "Babel helper functions for inserting module loads",
-      "authors": [
-        {
-          "name": "The Babel Team"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/@babel/helper-module-imports/-/helper-module-imports-7.29.7.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "7a31f0ad0418726f719d38af4a19f62033a5233227377e005ec92fabd42272f0ad133ab5573725bbfb4a17c26ad4283c246d862fafc49a382c093ee55dea44de"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://babel.dev/docs/en/next/babel-helper-module-imports"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/babel/babel.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/babel/babel/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "name": "lru-cache",
       "version": "5.1.1",
       "purl": "pkg:npm/lru-cache@5.1.1",
@@ -4588,12 +4578,12 @@
     },
     {
       "type": "library",
-      "name": "helper-string-parser",
+      "name": "helper-module-imports",
       "version": "7.29.7",
-      "purl": "pkg:npm/%40babel/helper-string-parser@7.29.7",
-      "bom-ref": "pkg:npm/%40babel/helper-string-parser@7.29.7",
+      "purl": "pkg:npm/%40babel/helper-module-imports@7.29.7",
+      "bom-ref": "pkg:npm/%40babel/helper-module-imports@7.29.7",
       "group": "@babel",
-      "description": "A utility package to parse strings",
+      "description": "Babel helper functions for inserting module loads",
       "authors": [
         {
           "name": "The Babel Team"
@@ -4609,17 +4599,17 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.29.7.tgz",
+          "url": "https://registry.npmjs.org/@babel/helper-module-imports/-/helper-module-imports-7.29.7.tgz",
           "hashes": [
             {
               "alg": "SHA-512",
-              "content": "3dbe628cfad9f3d1831fcdb6dcbe143fc8ba400a56c6cd3845b3d02537960d5d3f91e476137e8c78a9f2afa2d899452fa91448f88bfced2b85d56e84ac837363"
+              "content": "7a31f0ad0418726f719d38af4a19f62033a5233227377e005ec92fabd42272f0ad133ab5573725bbfb4a17c26ad4283c246d862fafc49a382c093ee55dea44de"
             }
           ]
         },
         {
           "type": "website",
-          "url": "https://babel.dev/docs/en/next/babel-helper-string-parser"
+          "url": "https://babel.dev/docs/en/next/babel-helper-module-imports"
         },
         {
           "type": "vcs",
@@ -4678,6 +4668,51 @@
     },
     {
       "type": "library",
+      "name": "helper-string-parser",
+      "version": "7.29.7",
+      "purl": "pkg:npm/%40babel/helper-string-parser@7.29.7",
+      "bom-ref": "pkg:npm/%40babel/helper-string-parser@7.29.7",
+      "group": "@babel",
+      "description": "A utility package to parse strings",
+      "authors": [
+        {
+          "name": "The Babel Team"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.29.7.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "3dbe628cfad9f3d1831fcdb6dcbe143fc8ba400a56c6cd3845b3d02537960d5d3f91e476137e8c78a9f2afa2d899452fa91448f88bfced2b85d56e84ac837363"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://babel.dev/docs/en/next/babel-helper-string-parser"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/babel/babel.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/babel/babel/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "ms",
       "version": "2.1.3",
       "purl": "pkg:npm/ms@2.1.3",
@@ -4712,6 +4747,50 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/vercel/ms/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "supports-color",
+      "version": "10.2.2",
+      "purl": "pkg:npm/supports-color@10.2.2",
+      "bom-ref": "pkg:npm/supports-color@10.2.2",
+      "description": "Detect whether a terminal supports color",
+      "authors": [
+        {
+          "name": "Sindre Sorhus"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/supports-color/-/supports-color-10.2.2.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "492fa3c78e461754238045d0c78349655f489aa98ed8d3f3e4536c207aec0e387662c1e76b0a5a9fb48d435a3c36e86b6c7672f4066122809488279a5bf0bcd2"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/chalk/supports-color#readme"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/chalk/supports-color.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/chalk/supports-color/issues"
         }
       ]
     },
@@ -4762,6 +4841,50 @@
     },
     {
       "type": "library",
+      "name": "caniuse-lite",
+      "version": "1.0.30001826",
+      "purl": "pkg:npm/caniuse-lite@1.0.30001826",
+      "bom-ref": "pkg:npm/caniuse-lite@1.0.30001826",
+      "description": "A smaller version of caniuse-db, with only the essentials!",
+      "authors": [
+        {
+          "name": "Ben Briggs"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/caniuse-lite/-/caniuse-lite-1.0.30001826.tgz",
+          "hashes": [
+            {
+              "alg": "SHA-512",
+              "content": "c1307ef6d21b2eba3f0425f02ee355d667871382fd752e9d02b303c2061f3413cc61272a0a51f21ae9e1902483b4785effaf57974b0794a801559f9f36c62d58"
+            }
+          ]
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/browserslist/caniuse-lite#readme"
+        },
+        {
+          "type": "vcs",
+          "url": "git+https://github.com/browserslist/caniuse-lite.git"
+        },
+        {
+          "type": "issue-tracker",
+          "url": "https://github.com/browserslist/caniuse-lite/issues"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "resolve-uri",
       "version": "3.1.2",
       "purl": "pkg:npm/%40jridgewell/resolve-uri@3.1.2",
@@ -4802,50 +4925,6 @@
         {
           "type": "issue-tracker",
           "url": "https://github.com/jridgewell/resolve-uri/issues"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "name": "caniuse-lite",
-      "version": "1.0.30001826",
-      "purl": "pkg:npm/caniuse-lite@1.0.30001826",
-      "bom-ref": "pkg:npm/caniuse-lite@1.0.30001826",
-      "description": "A smaller version of caniuse-db, with only the essentials!",
-      "authors": [
-        {
-          "name": "Ben Briggs"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "CC-BY-4.0"
-          }
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/caniuse-lite/-/caniuse-lite-1.0.30001826.tgz",
-          "hashes": [
-            {
-              "alg": "SHA-512",
-              "content": "c1307ef6d21b2eba3f0425f02ee355d667871382fd752e9d02b303c2061f3413cc61272a0a51f21ae9e1902483b4785effaf57974b0794a801559f9f36c62d58"
-            }
-          ]
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/browserslist/caniuse-lite#readme"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/browserslist/caniuse-lite.git"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/browserslist/caniuse-lite/issues"
         }
       ]
     },
@@ -5085,6 +5164,7 @@
         "pkg:npm/next@16.4.6",
         "pkg:npm/react@19.2.4",
         "pkg:npm/react-dom@19.2.4",
+        "pkg:npm/server-only@0.0.1",
         "pkg:npm/tailwind-merge@3.4.0",
         "pkg:npm/tw-animate-css@1.4.0"
       ]
@@ -5106,16 +5186,6 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40supabase/ssr@0.12.7",
-      "dependsOn": [
-        "pkg:npm/cookie@1.1.1"
-      ]
-    },
-    {
-      "ref": "pkg:npm/%40aws-sdk/s3-request-presigner@3.1125.0",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/%40base-ui/react@1.5.0",
       "dependsOn": [
         "pkg:npm/%40babel/runtime@7.29.7",
@@ -5127,6 +5197,16 @@
         "pkg:npm/%40types/react@19.2.14",
         "pkg:npm/date-fns@4.1.0"
       ]
+    },
+    {
+      "ref": "pkg:npm/%40supabase/ssr@0.12.7",
+      "dependsOn": [
+        "pkg:npm/cookie@1.1.1"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40aws-sdk/s3-request-presigner@3.1125.0",
+      "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40supabase/supabase-js@2.114.0",
@@ -5164,13 +5244,17 @@
       ]
     },
     {
+      "ref": "pkg:npm/react@19.2.4",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/react-dom@19.2.4",
       "dependsOn": [
         "pkg:npm/scheduler@0.27.0"
       ]
     },
     {
-      "ref": "pkg:npm/react@19.2.4",
+      "ref": "pkg:npm/server-only@0.0.1",
       "dependsOn": []
     },
     {
@@ -5178,11 +5262,11 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/tw-animate-css@1.4.0",
+      "ref": "pkg:npm/%40aws-sdk/checksums@3.1000.29",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/%40aws-sdk/checksums@3.1000.29",
+      "ref": "pkg:npm/tw-animate-css@1.4.0",
       "dependsOn": []
     },
     {
@@ -5193,6 +5277,10 @@
         "pkg:npm/%40smithy/signature-v4@5.7.3",
         "pkg:npm/bowser@2.14.1"
       ]
+    },
+    {
+      "ref": "pkg:npm/%40aws-sdk/middleware-sdk-s3@3.972.75",
+      "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40aws-sdk/credential-provider-node@3.972.82",
@@ -5207,15 +5295,11 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40aws-sdk/middleware-sdk-s3@3.972.75",
+      "ref": "pkg:npm/%40aws-sdk/signature-v4-multi-region@3.996.46",
       "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40aws-sdk/types@3.974.5",
-      "dependsOn": []
-    },
-    {
-      "ref": "pkg:npm/%40aws-sdk/signature-v4-multi-region@3.996.46",
       "dependsOn": []
     },
     {
@@ -5231,15 +5315,11 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/tslib@2.8.1",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/%40smithy/types@4.17.2",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/cookie@1.1.1",
+      "ref": "pkg:npm/tslib@2.8.1",
       "dependsOn": []
     },
     {
@@ -5277,15 +5357,19 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40supabase/auth-js@2.114.0",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/date-fns@4.1.0",
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/cookie@1.1.1",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/%40supabase/functions-js@2.114.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40supabase/auth-js@2.114.0",
       "dependsOn": []
     },
     {
@@ -5299,14 +5383,14 @@
       ]
     },
     {
+      "ref": "pkg:npm/%40next/env@16.4.6",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/%40supabase/realtime-js@2.114.0",
       "dependsOn": [
         "pkg:npm/%40supabase/phoenix@0.4.5"
       ]
-    },
-    {
-      "ref": "pkg:npm/%40next/env@16.4.6",
-      "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40swc/helpers@0.5.23",
@@ -5317,16 +5401,16 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/caniuse-lite@1.0.30001769",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/postcss@8.5.23",
       "dependsOn": [
         "pkg:npm/nanoid@3.3.20",
         "pkg:npm/picocolors@1.1.1",
         "pkg:npm/source-map-js@1.2.2"
       ]
+    },
+    {
+      "ref": "pkg:npm/caniuse-lite@1.0.30001769",
+      "dependsOn": []
     },
     {
       "ref": "pkg:npm/styled-jsx@5.1.6",
@@ -5340,6 +5424,14 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/scheduler@0.27.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40aws-sdk/xml-builder@3.972.40",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/sharp@0.35.5",
       "dependsOn": [
         "pkg:npm/%40img/colour@1.1.0",
@@ -5349,14 +5441,6 @@
         "pkg:npm/%40img/sharp-linux-x64@0.35.5",
         "pkg:npm/%40types/node@24.10.4"
       ]
-    },
-    {
-      "ref": "pkg:npm/%40aws-sdk/xml-builder@3.972.40",
-      "dependsOn": []
-    },
-    {
-      "ref": "pkg:npm/scheduler@0.27.0",
-      "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40aws/lambda-invoke-store@0.3.0",
@@ -5379,20 +5463,20 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/%40aws-sdk/credential-provider-ini@3.973.15",
+      "dependsOn": [
+        "pkg:npm/%40aws-sdk/credential-provider-login@3.972.77",
+        "pkg:npm/%40aws-sdk/nested-clients@3.997.44"
+      ]
+    },
+    {
       "ref": "pkg:npm/%40aws-sdk/credential-provider-process@3.972.70",
       "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40aws-sdk/credential-provider-sso@3.973.14",
       "dependsOn": [
-        "pkg:npm/%40aws-sdk/nested-clients@3.997.44",
         "pkg:npm/%40aws-sdk/token-providers@3.1116.0"
-      ]
-    },
-    {
-      "ref": "pkg:npm/%40aws-sdk/credential-provider-ini@3.973.15",
-      "dependsOn": [
-        "pkg:npm/%40aws-sdk/credential-provider-login@3.972.77"
       ]
     },
     {
@@ -5404,25 +5488,25 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/reselect@5.2.0",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/%40floating-ui/dom@1.7.6",
       "dependsOn": [
         "pkg:npm/%40floating-ui/core@1.7.5"
       ]
     },
     {
-      "ref": "pkg:npm/reselect@5.2.0",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/csstype@3.2.3",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/iceberg-js@0.8.1",
+      "ref": "pkg:npm/%40supabase/phoenix@0.4.5",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/%40supabase/phoenix@0.4.5",
+      "ref": "pkg:npm/iceberg-js@0.8.1",
       "dependsOn": []
     },
     {
@@ -5439,10 +5523,6 @@
     },
     {
       "ref": "pkg:npm/client-only@0.0.1",
-      "dependsOn": []
-    },
-    {
-      "ref": "pkg:npm/%40img/colour@1.1.0",
       "dependsOn": []
     },
     {
@@ -5466,6 +5546,10 @@
       ]
     },
     {
+      "ref": "pkg:npm/%40img/colour@1.1.0",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/detect-libc@2.1.2",
       "dependsOn": []
     },
@@ -5479,6 +5563,10 @@
     },
     {
       "ref": "pkg:npm/%40img/sharp-linux-x64@0.35.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40aws-sdk/credential-provider-login@3.972.77",
       "dependsOn": []
     },
     {
@@ -5496,19 +5584,15 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/%40aws-sdk/credential-provider-login@3.972.77",
-      "dependsOn": []
-    },
-    {
-      "ref": "pkg:npm/%40floating-ui/core@1.7.5",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/%40babel/code-frame@7.29.7",
       "dependsOn": [
         "pkg:npm/%40babel/helper-validator-identifier@7.29.7",
         "pkg:npm/js-tokens@4.0.0"
       ]
+    },
+    {
+      "ref": "pkg:npm/%40floating-ui/core@1.7.5",
+      "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40babel/generator@7.29.7",
@@ -5546,15 +5630,15 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/%40babel/types@7.29.7",
-      "dependsOn": [
-        "pkg:npm/%40babel/helper-string-parser@7.29.7"
-      ]
-    },
-    {
       "ref": "pkg:npm/%40babel/traverse@7.29.7",
       "dependsOn": [
         "pkg:npm/%40babel/helper-globals@7.29.7"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40babel/types@7.29.7",
+      "dependsOn": [
+        "pkg:npm/%40babel/helper-string-parser@7.29.7"
       ]
     },
     {
@@ -5568,7 +5652,8 @@
     {
       "ref": "pkg:npm/debug@4.4.3",
       "dependsOn": [
-        "pkg:npm/ms@2.1.3"
+        "pkg:npm/ms@2.1.3",
+        "pkg:npm/supports-color@10.2.2"
       ]
     },
     {
@@ -5576,19 +5661,19 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/semver@6.3.1",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/json5@2.2.3",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/undici-types@7.16.0",
+      "ref": "pkg:npm/semver@6.3.1",
       "dependsOn": []
     },
     {
       "ref": "pkg:npm/%40babel/helper-validator-identifier@7.29.7",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/undici-types@7.16.0",
       "dependsOn": []
     },
     {
@@ -5629,17 +5714,13 @@
       ]
     },
     {
-      "ref": "pkg:npm/%40babel/helper-module-imports@7.29.7",
-      "dependsOn": []
-    },
-    {
       "ref": "pkg:npm/lru-cache@5.1.1",
       "dependsOn": [
         "pkg:npm/yallist@3.1.1"
       ]
     },
     {
-      "ref": "pkg:npm/%40babel/helper-string-parser@7.29.7",
+      "ref": "pkg:npm/%40babel/helper-module-imports@7.29.7",
       "dependsOn": []
     },
     {
@@ -5647,7 +5728,15 @@
       "dependsOn": []
     },
     {
+      "ref": "pkg:npm/%40babel/helper-string-parser@7.29.7",
+      "dependsOn": []
+    },
+    {
       "ref": "pkg:npm/ms@2.1.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/supports-color@10.2.2",
       "dependsOn": []
     },
     {
@@ -5655,11 +5744,11 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/%40jridgewell/resolve-uri@3.1.2",
+      "ref": "pkg:npm/caniuse-lite@1.0.30001826",
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/caniuse-lite@1.0.30001826",
+      "ref": "pkg:npm/%40jridgewell/resolve-uri@3.1.2",
       "dependsOn": []
     },
     {
