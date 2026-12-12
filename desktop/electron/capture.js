@@ -15,7 +15,7 @@
 // becomes its own highlight reel once automatic capture is built"), just
 // not this one -- a manual button is simpler to get right first.
 import { spawn, spawnSync } from "node:child_process";
-import { listParts, partsDir, SEGMENT_MINUTES, SEGMENT_RE } from "./autoSplit.js";
+import { listParts, noteSegmenterStart, partsDir, SEGMENT_MINUTES, SEGMENT_RE } from "./autoSplit.js";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -464,6 +464,7 @@ function spawnSegmenter(cameraId, slotName, url, slot, transport = "tcp") {
     ...recordingOutputArgs({ outDir: slot.outDir, startNumber: start, segmentSeconds: SEGMENT_MINUTES * 60, liveDir }),
   ];
   const proc = spawn(FFMPEG, args, { stdio: [IS_WINDOWS ? "pipe" : "ignore", "ignore", "pipe"] });
+  noteSegmenterStart(slot.outDir, start, Date.now());
   // An EPIPE here means ffmpeg already exited; nothing is left to stop.
   proc.stdin?.on("error", () => {});
   slot.proc = proc;

@@ -271,7 +271,43 @@ export function sessionFieldsFor(dir, fileNames) {
   if (!isPart) return { recordingSessionId };
   const first = [...fileNames].map((f) => path.basename(f)).filter((f) => SEGMENT_RE.test(f)).sort()[0];
   const segIndex = first ? Number(/\d+/.exec(first)[0]) : 0;
-  return { recordingSessionId, partIndex: Number(partMatch[1]), partOffsetSec: segIndex * SEGMENT_MINUTES * 60 };
+  return { recordingSessionId, partIndex: Number(partMatch[1]), partOffsetSec: segmentOffsetSec(readSegmenterRuns(recordingDir), segIndex) };
+}
+
+// When each ffmpeg of a recording started, and the segment number it started at.
+// A stream that stalls is restarted into the same folder, numbering on
+// (capture.js), so a segment cut short by a restart is seconds long, not
+// SEGMENT_MINUTES: counting segments x SEGMENT_MINUTES then put every later part
+// 5 minutes late per restart (PGC 12-12 10:43: four restarts in two minutes made
+// part 5, recorded ~2.5 min in, claim 20 min; the early-session weight read it as
+// late play).
+const RUNS_FILE = "segment-runs.json";
+
+export function noteSegmenterStart(outDir, startNumber, startedMs) {
+  try {
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(path.join(outDir, RUNS_FILE), JSON.stringify([...readSegmenterRuns(outDir), { startNumber, startedMs }]));
+  } catch {
+    // A missing note costs only the offset's accuracy, never the recording.
+  }
+}
+
+export function readSegmenterRuns(dir) {
+  try {
+    const runs = JSON.parse(readFileSync(path.join(dir, RUNS_FILE), "utf8"));
+    return Array.isArray(runs) ? runs.filter((r) => Number.isInteger(r?.startNumber) && Number.isFinite(r?.startedMs)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Seconds from the recording's first segment to the start of segment `segIndex`; segment count x length when the runs aren't known. */
+export function segmentOffsetSec(runs, segIndex) {
+  const segMs = SEGMENT_MINUTES * 60_000;
+  const first = runs.find((r) => r.startNumber === 0);
+  const run = runs.filter((r) => r.startNumber <= segIndex).at(-1);
+  if (!first || !run) return segIndex * SEGMENT_MINUTES * 60;
+  return Math.max(0, Math.round((run.startedMs + (segIndex - run.startNumber) * segMs - first.startedMs) / 1000));
 }
 
 /**

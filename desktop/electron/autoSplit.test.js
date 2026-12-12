@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { mkdtempSync, writeFileSync, utimesSync, mkdirSync, statSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { planParts, finishedSegments, makeDueParts, listParts, unsentParts, partSessionId, SETTLE_MS, writeSessionMeta, sessionFieldsFor, stopTargets, readSessionMeta, startMatchesCurrent, sessionEndReport, recentFinishedRecordings, recordingStartMs, RESEND_WINDOW_MS } from "./autoSplit.js";
+import { planParts, finishedSegments, makeDueParts, listParts, unsentParts, partSessionId, SETTLE_MS, writeSessionMeta, sessionFieldsFor, stopTargets, readSessionMeta, startMatchesCurrent, sessionEndReport, recentFinishedRecordings, recordingStartMs, RESEND_WINDOW_MS, noteSegmenterStart, readSegmenterRuns } from "./autoSplit.js";
 
 const seg = (i) => `session-${String(i).padStart(3, "0")}.mkv`;
 
@@ -101,6 +101,37 @@ test("session fields: a part carries the session, its number, and where it start
   assert.deepEqual(sessionFieldsFor(p1.dir, p1.segments), { recordingSessionId: "11111111-1111-4111-8111-111111111111", partIndex: 1, partOffsetSec: 0 });
   assert.deepEqual(sessionFieldsFor(p2.dir, p2.segments), { recordingSessionId: "11111111-1111-4111-8111-111111111111", partIndex: 2, partOffsetSec: 600 });
   assert.deepEqual(sessionFieldsFor(dir, [seg(0)]), { recordingSessionId: "11111111-1111-4111-8111-111111111111" });
+});
+
+test("session fields: a stream restarted at the start doesn't push later parts 5 minutes late per restart", () => {
+  // PGC 12-12 10:43: the stall watchdog restarted the stream every ~40 s, four times, each restart a new segment.
+  const dir = recording(6);
+  writeSessionMeta(dir, { recording_session_id: "55555555-5555-4555-8555-555555555555" });
+  const t0 = Date.parse("2026-12-12T02:43:20Z");
+  for (const [n, s] of [[0, 0], [1, 40], [2, 80], [3, 120]]) noteSegmenterStart(dir, n, t0 + s * 1000);
+  const parts = makeDueParts(dir, { stillRecording: false, partMinutes: 5 });
+  assert.deepEqual(parts.map((p) => sessionFieldsFor(p.dir, p.segments).partOffsetSec), [0, 40, 80, 120, 420, 720]);
+});
+
+test("session fields: a restart that never wrote a segment is superseded by the next one at the same number", () => {
+  const dir = recording(2);
+  writeSessionMeta(dir, { recording_session_id: "66666666-6666-4666-8666-666666666666" });
+  const t0 = Date.parse("2026-12-12T02:43:20Z");
+  noteSegmenterStart(dir, 0, t0);
+  noteSegmenterStart(dir, 1, t0 + 30_000);
+  noteSegmenterStart(dir, 1, t0 + 75_000);
+  const [, p2] = makeDueParts(dir, { stillRecording: false, partMinutes: 5 });
+  assert.equal(sessionFieldsFor(p2.dir, p2.segments).partOffsetSec, 75);
+});
+
+test("session fields: without a readable run note (older recordings), parts keep the segment-count offsets", () => {
+  const dir = recording(3);
+  writeSessionMeta(dir, { recording_session_id: "77777777-7777-4777-8777-777777777777" });
+  writeFileSync(path.join(dir, "segment-runs.json"), "not json");
+  assert.deepEqual(readSegmenterRuns(dir), []);
+  const parts = makeDueParts(dir, { stillRecording: false, partMinutes: 5 });
+  assert.deepEqual(parts.map((p) => sessionFieldsFor(p.dir, p.segments).partOffsetSec), [0, 300, 600]);
+  assert.deepEqual(parts.map((p) => p.segments.length), [1, 1, 1], "the run note is never taken for a segment");
 });
 
 test("session fields: a recording from before sessions (or a start without one) sends nothing extra", () => {
