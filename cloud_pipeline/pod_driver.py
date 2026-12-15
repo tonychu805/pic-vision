@@ -665,7 +665,7 @@ def convert_skippable(video):
     return cfr_verdict(stream, pts)
 
 
-def measure_badges(s3_in, video, segments, crossings, calib, known=None):
+def measure_badges(s3_in, video, segments, crossings, calib, known=None, far=None):
     """Pose the rallies and measure them for badges; None if anything goes wrong.
 
     Measures only (src/badges.py measure()): every bar is relative to the
@@ -678,7 +678,7 @@ def measure_badges(s3_in, video, segments, crossings, calib, known=None):
     """
     try:
         import numpy as np
-        from src.badges import measure
+        from src.badges import blind_baselines, measure, serve_setup
         from src.pose import pose_frames, pose_video
         from src.cpus import limit_threads
         limit_threads()          # pool sizes from the pod's real CPUs, not the host's (src/cpus.py)
@@ -714,6 +714,12 @@ def measure_badges(s3_in, video, segments, crossings, calib, known=None):
 
         poses.update(pose_video(video, to_pose, load_pose_model(), homography, progress=progress))
         result = measure(poses, segments, w, h, crossings)
+        if known:
+            # The serve set-up needs the 4 s before each rally, which only the hit finder's every-2nd-frame
+            # pass covers; without it "setup" stays absent and the console keeps the serve-only gate.
+            blind = blind_baselines(homography, w, h)
+            for r in result["rallies"]:
+                r["setup"] = serve_setup(known, far or {}, r["start"], blind)
         result["pose_frames"] = len(frames)
         result["pose_reused"] = len(frames) - len(to_pose)
         result["pose_sec"] = round(time.time() - started, 1)
@@ -1103,7 +1109,7 @@ def run():
     if JEV:
         jev_wait = in_background(jev_checks, proxy_video, segments, calib, hit_poses)
     badge_measures, poses = measure_badges(s3_in, proxy_video, segments, detected["times_crossed"], calib,
-                                           known=hit_poses) if BADGES else (None, None)
+                                           known=hit_poses, far=far_poses) if BADGES else (None, None)
     _check_cancel("cut", "detecting rallies, ranking, cutting reel...")
     reel_dir = os.path.join(WORKDIR, "reel")
     logo_path = _fetch_logo(LOGO_URL, WORKDIR)

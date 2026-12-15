@@ -156,6 +156,7 @@ def measure(P, segments, W, H, crossings=None):
     posed well enough to judge. With crossings (times the ball crossed the
     net, seconds) each rally also carries "exchanges" (crossings while both
     teams are at the kitchen) and "kitchen_s" (seconds of that standoff).
+    The pod adds "setup" (serve_setup()) when the hit finder's poses exist.
     """
     P = {f: [p for p in people if _player(p)] for f, people in P.items()}
     swings = [[round(p[0], 5), round(p[1], 3), round(p[5], 3)] for p in swing_peaks(P, W, H)]
@@ -177,6 +178,57 @@ def measure(P, segments, W, H, crossings=None):
             rally["kitchen_s"] = round(len(on) / FPS, 3)
         rallies.append(rally)
     return {"swings": swings, "rallies": rallies}
+
+
+# Serve set-up (EXPERIMENTS 2026-12-15, "Serve set-up v2"): before a real
+# point's serve both teams stand at or behind their baselines; a warm-up or a
+# lesson starts from the kitchen. A rally "had a set-up" when, within 4 s
+# before to 0.5 s after its start, someone on court stood at or behind each
+# baseline on consecutive posed frames for >= 1 s. A baseline the camera
+# can't see 3 ft behind (tournament footage) counts as occupied, since a
+# server there is out of frame. Fresh PGC test: 38/40 real points kept,
+# 35/40 practice clips refused.
+SETUP_X = (-3.0, 23.0)
+SETUP_NEAR = (-8.0, 1.0)
+SETUP_FAR = (43.0, 50.0)
+SETUP_BEFORE, SETUP_AFTER, SETUP_HOLD = 4.0, 0.5, 1.0
+
+
+def blind_baselines(homography, w, h):
+    """(near, far): True where the spot 3 ft behind that baseline falls outside the w x h frame.
+
+    homography maps this video's pixels to court feet."""
+    import numpy as np
+    to_image = np.linalg.inv(np.asarray(homography, dtype=float))
+
+    def out(y):
+        x, yy, s = to_image @ np.array([10.0, y, 1.0])
+        return not (0 <= x / s <= w and 0 <= yy / s <= h)
+    return out(-3.0), out(47.0)
+
+
+def _back(people, lo, hi):
+    return any(c and SETUP_X[0] <= c[0] <= SETUP_X[1] and lo <= c[1] <= hi for c in (p.get("court") for p in people))
+
+
+def serve_setup(full, far, start, blind, step=2):
+    """Whether the rally starting at `start` (s) had a serve set-up; None when no frame near it was posed.
+
+    full / far: {str(frame): [person]} from the hit finder's two passes, posed every `step` frames."""
+    near_blind, far_blind = blind
+    frames = [f for f in range(max(0, int((start - SETUP_BEFORE) * FPS)) // step * step,
+                               int((start + SETUP_AFTER) * FPS) + 1, step)
+              if str(f) in full or str(f) in far]
+    if not frames:
+        return None
+    need, run = int(round(SETUP_HOLD * FPS / step)), 0
+    for f in frames:
+        whole, close = full.get(str(f), []), far.get(str(f), [])
+        back = (near_blind or _back(whole, *SETUP_NEAR)) and (far_blind or _back(close + whole, *SETUP_FAR))
+        run = run + 1 if back else 0
+        if run >= need:
+            return True
+    return False
 
 
 def decide(parts):

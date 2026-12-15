@@ -137,3 +137,67 @@ def test_kitchen_war_takes_its_next_best_rally_when_its_best_holds_another_badge
         {"badge": "Kitchen War", "rally": 2, "margin": 1.1, "value": 30.0},
     ]
     assert {b: c["rally"] for b, c in award(cands).items()} == {"Hardest Swing": 1, "Kitchen War": 2}
+
+
+def _people(*spots):
+    return [{"court": list(c)} for c in spots]
+
+
+def _poses(spots, start_s, end_s, step=2):
+    return {str(f): _people(*spots) for f in range(int(start_s * 30), int(end_s * 30) + 1, step)}
+
+
+SEEN = (False, False)
+
+
+def test_a_rally_after_both_teams_stood_at_their_baselines_had_a_serve_set_up():
+    full = _poses([(10, -1), (12, 0.5), (10, 44)], 8.0, 10.0)
+    assert badges.serve_setup(full, {}, 10.0, SEEN) is True
+
+
+def test_a_rally_started_from_the_kitchen_had_no_serve_set_up():
+    full = _poses([(10, 14), (12, 15), (10, 30), (12, 29)], 6.0, 10.5)
+    assert badges.serve_setup(full, {}, 10.0, SEEN) is False
+
+
+def test_the_far_server_may_come_from_the_far_close_up():
+    full, far = _poses([(10, -1)], 8.0, 10.0), _poses([(10, 45)], 8.0, 10.0)
+    assert badges.serve_setup(full, far, 10.0, SEEN) is True
+    assert badges.serve_setup(full, {}, 10.0, SEEN) is False
+
+
+def test_standing_back_must_last_a_second_inside_the_window():
+    kitchen = _poses([(10, 14), (10, 30)], 5.0, 10.5)
+    short = {**kitchen, **_poses([(10, -1), (10, 44)], 9.0, 9.5)}
+    long_ = {**kitchen, **_poses([(10, -1), (10, 44)], 8.4, 9.6)}
+    early = {**kitchen, **_poses([(10, -1), (10, 44)], 4.0, 5.5)}    # before the 4 s window
+    assert badges.serve_setup(short, {}, 10.0, SEEN) is False
+    assert badges.serve_setup(long_, {}, 10.0, SEEN) is True
+    assert badges.serve_setup(early, {}, 10.0, SEEN) is False
+
+
+def test_people_off_the_court_or_in_the_far_crowd_do_not_count():
+    sideline = _poses([(-6, -1), (10, 44)], 8.0, 10.0)
+    crowd = _poses([(10, -1), (10, 60)], 8.0, 10.0)
+    assert badges.serve_setup(sideline, {}, 10.0, SEEN) is False
+    assert badges.serve_setup(crowd, {}, 10.0, SEEN) is False
+
+
+def test_a_baseline_the_camera_cannot_see_behind_counts_as_occupied():
+    far_only = _poses([(10, 14), (10, 44)], 8.0, 10.0)
+    assert badges.serve_setup(far_only, {}, 10.0, (True, False)) is True
+    assert badges.serve_setup(far_only, {}, 10.0, SEEN) is False
+
+
+def test_no_posed_frames_near_the_rally_is_unknown_not_refused():
+    assert badges.serve_setup(_poses([(10, -1), (10, 44)], 50.0, 60.0), {}, 10.0, SEEN) is None
+
+
+def test_blind_baselines_checks_the_spot_three_feet_behind_each_baseline():
+    import numpy as np
+    # image = 10 px per foot, court y=-10 at the top row: y=-3 is row 70, y=47 is row 570.
+    to_image = np.array([[10.0, 0, 0], [0, 10.0, 100.0], [0, 0, 1]])
+    to_court = np.linalg.inv(to_image)
+    assert badges.blind_baselines(to_court, 300, 600) == (False, False)
+    assert badges.blind_baselines(to_court, 300, 500) == (False, True)
+    assert badges.blind_baselines(-to_court, 300, 500) == (False, True)   # a homography's sign is arbitrary
