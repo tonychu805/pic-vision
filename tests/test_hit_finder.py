@@ -344,3 +344,23 @@ def test_the_free_model_runs_both_passes_through_one_object():
             far.infer(None)
     finally:
         T.infer_passes = T_infer
+
+
+def test_badge_rallies_carry_the_serve_set_up_only_when_the_hit_finder_posed_the_part(pod, monkeypatch, tmp_path):
+    import cv2
+    import numpy as np
+    video = str(tmp_path / "v.mp4")
+    w = cv2.VideoWriter(video, cv2.VideoWriter_fourcc(*"mp4v"), 30, (96, 54))
+    for _ in range(240):
+        w.write(np.zeros((54, 96, 3), np.uint8))
+    w.release()
+    segments = [{"start": 5.0, "end": 7.0}]
+    back = {str(f): [{"court": [10, -1]}, {"court": [10, 44]}] for f in range(0, 240, 2)}
+    monkeypatch.setattr(pose, "pose_video", lambda video, fs, *a, **k: {str(f): [] for f in fs})
+    from src import badges
+    monkeypatch.setattr(badges, "measure", lambda P, segs, *a: {"rallies": [dict(r) for r in segs], "swings": []})
+    calib = {"homography": np.eye(3).tolist(), "calibration_resolution": [96, 54]}
+    with_poses, _ = pod.measure_badges(None, video, segments, [], calib, known=back, far={})
+    without, _ = pod.measure_badges(None, video, segments, [], calib)
+    assert [r["setup"] for r in with_poses["rallies"]] == [True]
+    assert ["setup" in r for r in without["rallies"]] == [False]
