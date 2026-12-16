@@ -28,7 +28,9 @@ from src import jev_sheet
 FPS = 30
 FACE_EVERY = 6
 POSE_STRIDE = 2
-VERSION = "archive-v3-court-faces"
+HEAD_R = 0.12        # half the box side, as a share of body height: a head is ~1/7 of it
+MIN_HEAD_R = 6
+VERSION = "archive-v4-head-sized"
 
 
 class ArchiveRefused(Exception):
@@ -50,14 +52,21 @@ def people_at(poses, f):
 
 
 def archive_boxes(people, faces, scale, w, h):
-    """Head boxes widened and raised to cover hair, plus face boxes; all in output pixels."""
-    scaled = [{"box": [v * scale for v in p["box"]], "kp": [[k[0] * scale, k[1] * scale, k[2]] for k in p["kp"]]}
-              for p in people]
+    """A head-sized square per person (from face keypoints, else the top of the body), plus face boxes; output px.
+
+    Sized from body height only: a box that grew with arm span covered raised paddles and whole far players,
+    and the copy lost a third of its ball detections and every hit-finder rally (EXPERIMENTS.md, 2026-12-02)."""
     out = []
-    for x0, y0, x1, y1 in jev_sheet.head_boxes(scaled, w, h):
-        bw, bh = x1 - x0, y1 - y0
-        out.append((max(0, int(x0 - 0.5 * bw)), max(0, int(y0 - 0.8 * bh)),
-                    min(w, int(x1 + 0.5 * bw)), min(h, int(y1 + 0.2 * bh))))
+    for p in people:
+        x0, y0, x1, y1 = (v * scale for v in p["box"])
+        bh = y1 - y0
+        if bh <= 0 or x1 <= x0:
+            continue
+        face = [(k[0] * scale, k[1] * scale) for k in p["kp"][:5] if k[2] >= 0.35]
+        cx, cy = np.mean(face, axis=0) if face else ((x0 + x1) / 2, y0 + 0.1 * bh)
+        r = max(HEAD_R * bh, MIN_HEAD_R)
+        out.append((max(0, int(cx - r)), max(0, int(min(cy - r, y0 - 0.04 * bh))),
+                    min(w, int(cx + r + 1)), min(h, int(cy + r + 1))))
     return out + list(faces)
 
 

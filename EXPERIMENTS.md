@@ -7093,3 +7093,50 @@ Duration, kitchen3 and the Jev features agree to within 0.04 (correlation ≥ 0.
 **Seen in passing.** Staging Jev answered close to 0.5 on every clip (0.29–0.64), unlike production's spread. That doesn't affect this check (both sides use the same verdict), but staging Jev scores should not be read as production's.
 
 **Caveats.** 19 clips from 3 sessions on one court. Agreement only: says nothing about whether P(point) is right, which is the blind test's job.
+
+## 2026-12-02 — Archive blur v4 (head-sized boxes): ball loss 32% -> 12%, rallies 0 -> 4, no privacy loss
+
+Follow-up to the same day's blur test (`warmup-fresh/blurtest/`; same 2 raw PGC parts, same production path). The v3 head box measured 5.6x a head's size (median) and covered 38% of each body box and 29% of wrists: its size followed body WIDTH (`max(0.16 h, 0.5 w)`), then the archive widened it 50% per side and raised it 80%, so a raised paddle or a whole far player went under it. v4 (branch fix/archive-smaller-blur): a square centred on the face keypoints (else the top 10% of the body), half-side 0.12 x body height (min 6 px), top raised to at least 4% above the body box for hair; YuNet face boxes unchanged; off-court blur unchanged.
+
+| | raw | compression only (crf 26) | v3 blur | v4 blur |
+|---|---|---|---|---|
+| ball frames detected | 7,183 | 6,961 (-3%) | 4,871 (-32%) | 6,328 (-12%) |
+| shared detections within 5 px | | 98% | 93% | 95% |
+| hit-finder rallies (matched to raw) | 15 | 5 (4) | 0 | 4 (2) |
+| far-side people per frame, whole frame | 0.125 | 0.119 | 0.038 | 0.052 |
+| far close-up people per frame | 1.96 | 1.93 | 1.10 | 1.46 |
+| faces YuNet still finds, every 30th frame (0.6 / 0.35) | 290 / 688 | | 31 / 142 | 26 / 140 |
+
+Still FAILS the pre-registered bar (ball within 3%, far people within 10%, 90% rallies): a blurred face still costs far-player pose, and compression alone already drops the hit finder from 15 to 5 rallies. Privacy is no worse: fewer faces detectable than v3; the remaining detections looked at are face-shaped blurs (e.g. a near player's blurred head). Not checked here: a person standing beside the neighbouring court on the far right is unblurred in both v3 and v4 (keep-polygon edge, unchanged).
+
+### Follow-up: compression vs blur, split (same 2 parts, both runs of raw identical: the hit finder is deterministic)
+
+Resolution is not a factor: the parts are 1112x626 and the archive keeps that size (out_height 720 caps, doesn't upscale). The archive's libx264 crf 26 gives ~0.46 Mbit/s (~17 MB per 5-min part), ~7x below the camera's 3.4 Mbit/s.
+
+| variant | MB per part | rallies (of 15) | accepted swings (of 259) | ball frames (of 7,183) |
+|---|---|---|---|---|
+| crf 18, no blur | ~65 | 13 | 255 | 7,194 |
+| crf 26, no blur | ~17 | 5 | 193 | 6,961 |
+| v4 blur, crf 18 | ~63 | 5 | 189 | 6,695 |
+| v4 blur, crf 22 | ~35 | 3 | 164 | 6,644 |
+| v4 blur, crf 26 | ~17 | 4 | 160 | 6,328 |
+| crf 18 + head squares only | | 10 | 206 | 7,321 |
+| crf 18 + YuNet face boxes only | | 12 | 243 | 7,138 |
+| crf 18 + off-court blur only | | 15 | 248 | 6,550 |
+
+Read: at crf 18 compression costs nothing measurable. The blur's cost then splits: head squares cost swings (pose on blurred heads), off-court blur costs ~9% of ball detections (balls outside the keep polygon), and together they compound in the hit finder's chains (4+ hits needed per rally). Rally counts move by about +-2 between near-identical variants (off-court-only 15 vs no-blur 13): treat single-digit differences as noise; accepted swings are the steadier measure.
+
+## 2026-12-17 — Archive blur v4 re-check on 6 labelled PGC clips (pre-staging) — v4 keeps more of the inputs, no more faces found
+
+Same path as the 12-16 blur test (1112×626 proxy, hit-finder poses, production `redact_video`, libx264), run with `fix/archive-smaller-blur` rebased on origin/main 7bdce45. 6 clips from dinkcheck (3 warm-ups, 3 real points); v3 copies from the 12-16 run.
+
+| Mean over 6 clips | Sharp | v3 (live) | v4 |
+|---|---|---|---|
+| Ball found (det_share) | 0.185 | 0.138 (-25%) | 0.173 (-6%) |
+| Players counted | 3.39 | 2.72 (-20%) | 3.00 (-12%) |
+| Players in kitchen (kitchen3) | 0.267 | 0.137 | 0.183 |
+| Faces found by YuNet (every 6th frame) | 1,692 | 10 | 8 |
+
+All 3 faces YuNet finds in one v4 copy where v3 had none were checked by eye: a wall sign, a shirt, a fence; no visible face. v4 copies are 11% smaller. One frame compared by eye (sharp / v3 / v4): v4 blurs every visible head, including spectators and next-court players; v3 also covered a third of the near player's body and most of each far player.
+
+**Caveats.** 6 clips, one court. Detection only, not the 12-16 classifier test. Next-court players' bodies stay visible in both versions (known gap: their area is not outside the keep polygon).
