@@ -7125,3 +7125,18 @@ Resolution is not a factor: the parts are 1112x626 and the archive keeps that si
 | crf 18 + off-court blur only | | 15 | 248 | 6,550 |
 
 Read: at crf 18 compression costs nothing measurable. The blur's cost then splits: head squares cost swings (pose on blurred heads), off-court blur costs ~9% of ball detections (balls outside the keep polygon), and together they compound in the hit finder's chains (4+ hits needed per rally). Rally counts move by about +-2 between near-identical variants (off-court-only 15 vs no-blur 13): treat single-digit differences as noise; accepted swings are the steadier measure.
+
+## 2026-12-17 — Archive blur v4 re-check on 6 labelled PGC clips (pre-staging) — v4 keeps more of the inputs, no more faces found
+
+Same path as the 12-16 blur test (1112×626 proxy, hit-finder poses, production `redact_video`, libx264), run with `fix/archive-smaller-blur` rebased on origin/main 7bdce45. 6 clips from dinkcheck (3 warm-ups, 3 real points); v3 copies from the 12-16 run.
+
+| Mean over 6 clips | Sharp | v3 (live) | v4 |
+|---|---|---|---|
+| Ball found (det_share) | 0.185 | 0.138 (-25%) | 0.173 (-6%) |
+| Players counted | 3.39 | 2.72 (-20%) | 3.00 (-12%) |
+| Players in kitchen (kitchen3) | 0.267 | 0.137 | 0.183 |
+| Faces found by YuNet (every 6th frame) | 1,692 | 10 | 8 |
+
+All 3 faces YuNet finds in one v4 copy where v3 had none were checked by eye: a wall sign, a shirt, a fence; no visible face. v4 copies are 11% smaller. One frame compared by eye (sharp / v3 / v4): v4 blurs every visible head, including spectators and next-court players; v3 also covered a third of the near player's body and most of each far player.
+
+**Caveats.** 6 clips, one court. Detection only, not the 12-16 classifier test. Next-court players' bodies stay visible in both versions (known gap: their area is not outside the keep polygon).
