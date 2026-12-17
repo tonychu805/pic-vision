@@ -579,13 +579,26 @@ def run(video_path, model_path, output_csv, calib=None, margin_px=80.0, heat_thr
         # so a truncated run is otherwise indistinguishable from a complete one —
         # it just writes a short CSV (2026-08-16: IMG_7743.MOV yielded 930 of
         # 121,013 frames, exit 0). Downstream only sees the CSV, so fail loudly.
-        if n_frames and count < 0.98 * n_frames:
+        if not decoded_enough(count, n_frames):
             raise SystemExit(
                 f"ERROR: decoded {count} of {n_frames} frames ({100 * count / n_frames:.1f}%). "
                 f"The source video is likely corrupt — re-encode it before inference:\n"
                 f"  ffmpeg -err_detect ignore_err -i IN.MOV -c:v h264_nvenc -preset p4 "
                 f"-cq 20 -an -fps_mode cfr -r 30 OUT.mp4\n"
                 f"(-fps_mode cfr keeps output timestamps aligned with the original.)")
+
+
+def decoded_enough(count, n_frames):
+    """True unless the decode stopped well short of the container's frame count.
+
+    A short part cut at a stream restart (1.5-3 s) routinely loses its last 1-2
+    frames, which is under 98% of 42 frames but nothing like a truncated file
+    (2026-12-11..16: 4 parts failed this way and were never retried). So a few
+    frames are always allowed.
+    """
+    if not n_frames:
+        return True
+    return n_frames - count <= max(5, 0.02 * n_frames)
 
 
 def main():

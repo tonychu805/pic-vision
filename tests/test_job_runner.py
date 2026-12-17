@@ -11,11 +11,15 @@ import time
 
 import pytest
 
-os.environ.setdefault("RUNNER_TOKEN", "test-token")
-os.environ.setdefault("CLOUDFLARE_R2_ACCESS_KEY_ID", "fake")
-os.environ.setdefault("CLOUDFLARE_R2_SECRET_ACCESS_KEY", "fake")
-os.environ.setdefault("CLOUDFLARE_R2_ACCOUNT_ID", "fake")
-os.environ.setdefault("RUNPOD_API_KEY", "fake")
+# Always fakes, never whatever the shell exported: with a real token and the
+# default console address, a test reaches production (likely source of the
+# 32 "job-1" calls on the production console, 2026-12-16).
+os.environ["CONSOLE_URL"] = "http://127.0.0.1:1"
+os.environ["RUNNER_TOKEN"] = "test-token"
+os.environ["CLOUDFLARE_R2_ACCESS_KEY_ID"] = "fake"
+os.environ["CLOUDFLARE_R2_SECRET_ACCESS_KEY"] = "fake"
+os.environ["CLOUDFLARE_R2_ACCOUNT_ID"] = "fake"
+os.environ["RUNPOD_API_KEY"] = "fake"
 
 from cloud_pipeline import job_runner  # noqa: E402
 
