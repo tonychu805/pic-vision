@@ -3,10 +3,15 @@
 // computer's browser from the add form and the camera's page (operator,
 // 2026-11-21).
 //
-// Only a private-network address is ever opened, and only as plain
-// http://<address>/ built here: the renderer passes an address the operator
+// Only a private-network address is ever opened, and only as
+// http(s)://<address>/ built here: the renderer passes an address the operator
 // typed or a scan found, and a renderer bug or injected text must not be
 // able to send the browser to an arbitrary site.
+//
+// HTTPS when the camera answers on 443, else HTTP: a camera set to HTTPS
+// only (advised for venues, 2026-12-04) no longer answers on http://.
+import net from "node:net";
+
 const PRIVATE_IPV4 = [
   [10, 0, 0, 0, 8],
   [172, 16, 0, 0, 12],
@@ -37,4 +42,25 @@ export function cameraWebPageUrl(host) {
   if (parts && isPrivate(parts)) return `http://${parts.join(".")}/`;
   if (/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.local$/i.test(h)) return `http://${h.toLowerCase()}/`;
   return null;
+}
+
+/** Whether something accepts a connection on the HTTPS port. */
+export function httpsAnswers(host, { port = 443, timeoutMs = 1500 } = {}) {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host, port });
+    const done = (ok) => {
+      socket.destroy();
+      resolve(ok);
+    };
+    socket.setTimeout(timeoutMs, () => done(false));
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+  });
+}
+
+/** cameraWebPageUrl, as https:// when the camera answers on 443. */
+export async function resolveCameraWebPageUrl(host, { probe = httpsAnswers } = {}) {
+  const url = cameraWebPageUrl(host);
+  if (!url) return null;
+  return (await probe(new URL(url).hostname)) ? url.replace(/^http:/, "https:") : url;
 }

@@ -1,5 +1,5 @@
 import { app, BrowserWindow, ipcMain, shell } from "electron";
-import { cameraWebPageUrl } from "./cameraWebPage.js";
+import { resolveCameraWebPageUrl } from "./cameraWebPage.js";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -152,13 +152,13 @@ function registerCameraHandlers() {
   // The camera's own web page in the browser (cameraWebPage.js): an address
   // from the add form, or a stored camera by id, read here as live view does.
   ipcMain.handle("cameras:openDeviceWebPage", async (_event, host) => {
-    const url = cameraWebPageUrl(host);
+    const url = await resolveCameraWebPageUrl(host);
     if (!url) throw new Error(tm("main.webPage.badAddress"));
     await shell.openExternal(url);
   });
   ipcMain.handle("cameras:openWebPage", async (_event, id) => {
     const camera = listCameras().find((c) => c.id === id);
-    const url = cameraWebPageUrl(camera?.hostname);
+    const url = await resolveCameraWebPageUrl(camera?.hostname);
     if (!url) throw new Error(tm("main.webPage.badAddress"));
     await shell.openExternal(url);
   });
