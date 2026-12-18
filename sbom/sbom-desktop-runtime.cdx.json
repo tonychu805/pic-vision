@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:dc95a330-fbb9-4578-92f2-96bb8905501f",
+  "serialNumber": "urn:uuid:01d78bb0-ffe1-4955-899a-e9adad664902",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-10T03:15:02.991Z",
+    "timestamp": "2026-12-18T06:03:53.485Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -884,14 +884,14 @@
       ]
     },
     {
-      "bom-ref": "semver@7.8.5",
+      "bom-ref": "semver@7.8.6",
       "type": "library",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "scope": "required",
       "author": "GitHub Inc.",
       "description": "The semantic version parser used by npm.",
-      "purl": "pkg:npm/semver@7.8.5",
+      "purl": "pkg:npm/semver@7.8.6",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -901,7 +901,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.8.5.tgz"
+          "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz"
         },
         {
           "type": "vcs",
@@ -919,7 +919,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "63bfca0ec6fc2e3a28669c1aa86cae94ee8342592c8029dc7211c693eb19218e1206f52870c044147e54af57c8e1d57e26f974c3a723bee71a222e34a6e462a0"
+          "content": "f65a52494e0c972de6aedaeec0bb3578b2bafa0cdbcea78117044d8c88c4fbd2ee0e959d61cb6b4254377a3d489608bb8249e9b134673e82cff03a421ea1c827"
         }
       ],
       "licenses": [
@@ -2184,11 +2184,11 @@
     },
     {
       "type": "platform",
-      "bom-ref": "electron-bundled-nodejs@24.23.0",
+      "bom-ref": "electron-bundled-nodejs@24.24.0",
       "name": "node.js",
-      "version": "24.23.0",
-      "cpe": "cpe:2.3:a:nodejs:node.js:24.23.0:*:*:*:*:*:*:*",
-      "description": "Bundled inside Electron 44.12.2 (desktop 1.18.2 + this change); not an npm package",
+      "version": "24.24.0",
+      "cpe": "cpe:2.3:a:nodejs:node.js:24.24.0:*:*:*:*:*:*:*",
+      "description": "Bundled inside Electron 44.13.0 (desktop 1.18.2 + this change); not an npm package",
       "properties": [
         {
           "name": "picvision:runtime:addedManually",
@@ -2202,7 +2202,7 @@
       "name": "chromium",
       "version": "152.0.7977.169",
       "cpe": "cpe:2.3:a:google:chrome:152.0.7977.169:*:*:*:*:*:*:*",
-      "description": "Bundled inside Electron 44.12.2 (desktop 1.18.2 + this change); not an npm package",
+      "description": "Bundled inside Electron 44.13.0 (desktop 1.18.2 + this change); not an npm package",
       "properties": [
         {
           "name": "picvision:runtime:addedManually",
@@ -2224,7 +2224,7 @@
         "onvif@0.8.2",
         "oui-data@2.1.12",
         "posthog-node@5.51.6",
-        "electron-bundled-nodejs@24.23.0",
+        "electron-bundled-nodejs@24.24.0",
         "electron-bundled-chromium@152.0.7977.169"
       ]
     },
@@ -2324,7 +2324,7 @@
         "dot-prop@9.0.0",
         "env-paths@3.0.0",
         "json-schema-typed@8.0.2",
-        "semver@7.8.5",
+        "semver@7.8.6",
         "uint8array-extras@1.5.0"
       ]
     },
@@ -2333,7 +2333,7 @@
       "dependsOn": []
     },
     {
-      "ref": "semver@7.8.5",
+      "ref": "semver@7.8.6",
       "dependsOn": []
     },
     {
@@ -2468,6 +2468,14 @@
     },
     {
       "ref": "xmlbuilder@11.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "electron-bundled-nodejs@24.24.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "electron-bundled-chromium@152.0.7977.169",
       "dependsOn": []
     }
   ]

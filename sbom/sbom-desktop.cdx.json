@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:4f8e3453-4f46-49e2-9237-05d93cac2aa4",
+  "serialNumber": "urn:uuid:7c0ac1e6-9290-4048-b56e-4cb6f530b28a",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-10T03:15:02.351Z",
+    "timestamp": "2026-12-18T06:03:52.795Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -1770,14 +1770,14 @@
       ]
     },
     {
-      "bom-ref": "semver@7.8.5",
+      "bom-ref": "semver@7.8.6",
       "type": "library",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "scope": "optional",
       "author": "GitHub Inc.",
       "description": "The semantic version parser used by npm.",
-      "purl": "pkg:npm/semver@7.8.5",
+      "purl": "pkg:npm/semver@7.8.6",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -1791,7 +1791,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.8.5.tgz"
+          "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz"
         },
         {
           "type": "vcs",
@@ -1809,7 +1809,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "63bfca0ec6fc2e3a28669c1aa86cae94ee8342592c8029dc7211c693eb19218e1206f52870c044147e54af57c8e1d57e26f974c3a723bee71a222e34a6e462a0"
+          "content": "f65a52494e0c972de6aedaeec0bb3578b2bafa0cdbcea78117044d8c88c4fbd2ee0e959d61cb6b4254377a3d489608bb8249e9b134673e82cff03a421ea1c827"
         }
       ],
       "licenses": [
@@ -9132,14 +9132,14 @@
       ]
     },
     {
-      "bom-ref": "semver@7.8.5",
+      "bom-ref": "semver@7.8.6",
       "type": "library",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "scope": "required",
       "author": "GitHub Inc.",
       "description": "The semantic version parser used by npm.",
-      "purl": "pkg:npm/semver@7.8.5",
+      "purl": "pkg:npm/semver@7.8.6",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -9149,7 +9149,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.8.5.tgz"
+          "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz"
         },
         {
           "type": "vcs",
@@ -9167,7 +9167,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "63bfca0ec6fc2e3a28669c1aa86cae94ee8342592c8029dc7211c693eb19218e1206f52870c044147e54af57c8e1d57e26f974c3a723bee71a222e34a6e462a0"
+          "content": "f65a52494e0c972de6aedaeec0bb3578b2bafa0cdbcea78117044d8c88c4fbd2ee0e959d61cb6b4254377a3d489608bb8249e9b134673e82cff03a421ea1c827"
         }
       ],
       "licenses": [
@@ -10691,14 +10691,14 @@
       ]
     },
     {
-      "bom-ref": "electron@44.12.2",
+      "bom-ref": "electron@44.13.0",
       "type": "library",
       "name": "electron",
-      "version": "44.12.2",
+      "version": "44.13.0",
       "scope": "optional",
       "author": "Electron Community",
       "description": "Build cross platform desktop apps with JavaScript, HTML, and CSS",
-      "purl": "pkg:npm/electron@44.12.2",
+      "purl": "pkg:npm/electron@44.13.0",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -10712,7 +10712,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/electron/-/electron-44.12.2.tgz"
+          "url": "https://registry.npmjs.org/electron/-/electron-44.13.0.tgz"
         },
         {
           "type": "vcs",
@@ -10730,7 +10730,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "8e6de385ce91e0dc22ec269ef55ffc05f903a6deb63e2c18c9694f48dd7498f469eeefb159294f71d76c62c313d261a5ec66dd9491df5513a8f95afcdfdd77d8"
+          "content": "e2bc33e4bd70b5de0de3d5be83784d6a25c9a806d4258a659f0d210977adcfb7467fe19e17cc518f36ef08ecf5ed4baf85c8f8fe52ca928955964b9892def763"
         }
       ],
       "licenses": [
@@ -20901,14 +20901,14 @@
       ]
     },
     {
-      "bom-ref": "semver@6.3.1",
+      "bom-ref": "semver@6.3.2",
       "type": "library",
       "name": "semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "scope": "optional",
       "author": "GitHub Inc.",
       "description": "The semantic version parser used by npm.",
-      "purl": "pkg:npm/semver@6.3.1",
+      "purl": "pkg:npm/semver@6.3.2",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -20922,7 +20922,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-6.3.1.tgz"
+          "url": "https://registry.npmjs.org/semver/-/semver-6.3.2.tgz"
         },
         {
           "type": "vcs",
@@ -20940,7 +20940,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "051ed5bc30951cefaadb10445ac9314ba0c9135a919dbec3c7352ba206fbd425a849f89c07162c88019df8a9749a6abf329ac6f7202b464cab4314cee978cccc"
+          "content": "198ac2003c29bbac95e4e02f721910dbb679c3033158010c83934d5a3c8787fe436e8145a9b75bbd8348bd9a2e429c57c9e30fa133a1d2f74f60a95fd19b3075"
         }
       ],
       "licenses": [
@@ -21358,14 +21358,14 @@
       ]
     },
     {
-      "bom-ref": "semver@7.8.5",
+      "bom-ref": "semver@7.8.6",
       "type": "library",
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "scope": "optional",
       "author": "GitHub Inc.",
       "description": "The semantic version parser used by npm.",
-      "purl": "pkg:npm/semver@7.8.5",
+      "purl": "pkg:npm/semver@7.8.6",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -21379,7 +21379,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.8.5.tgz"
+          "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz"
         },
         {
           "type": "vcs",
@@ -21397,7 +21397,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "63bfca0ec6fc2e3a28669c1aa86cae94ee8342592c8029dc7211c693eb19218e1206f52870c044147e54af57c8e1d57e26f974c3a723bee71a222e34a6e462a0"
+          "content": "f65a52494e0c972de6aedaeec0bb3578b2bafa0cdbcea78117044d8c88c4fbd2ee0e959d61cb6b4254377a3d489608bb8249e9b134673e82cff03a421ea1c827"
         }
       ],
       "licenses": [
@@ -23253,14 +23253,14 @@
       ]
     },
     {
-      "bom-ref": "vite@6.4.5",
+      "bom-ref": "vite@6.4.6",
       "type": "library",
       "name": "vite",
-      "version": "6.4.5",
+      "version": "6.4.6",
       "scope": "optional",
       "author": "Evan You",
       "description": "Native-ESM powered web dev build tool",
-      "purl": "pkg:npm/vite@6.4.5",
+      "purl": "pkg:npm/vite@6.4.6",
       "properties": [
         {
           "name": "cdx:npm:package:path",
@@ -23274,7 +23274,7 @@
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/vite/-/vite-6.4.5.tgz"
+          "url": "https://registry.npmjs.org/vite/-/vite-6.4.6.tgz"
         },
         {
           "type": "vcs",
@@ -23292,7 +23292,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "e1e9f08c57e2e08c2d121d30fa33f3a4b54e15088f1e69b33f17075d03b212eaf8ee8eaed23139ef70e61a98c0fbb8ab5e830b611643e596855049de4b769b3e"
+          "content": "46db2b680c041baf2274e03a8943a82293a57122913a77fcd79688abda874d2ac33692e806b05ad76b2ec9f70477caa7d31c0e5502356219b519b9938c5eb4d0"
         }
       ],
       "licenses": [
@@ -24056,11 +24056,11 @@
     },
     {
       "type": "platform",
-      "bom-ref": "electron-bundled-nodejs@24.23.0",
+      "bom-ref": "electron-bundled-nodejs@24.24.0",
       "name": "node.js",
-      "version": "24.23.0",
-      "cpe": "cpe:2.3:a:nodejs:node.js:24.23.0:*:*:*:*:*:*:*",
-      "description": "Bundled inside Electron 44.12.2 (desktop 1.18.2 + this change); not an npm package",
+      "version": "24.24.0",
+      "cpe": "cpe:2.3:a:nodejs:node.js:24.24.0:*:*:*:*:*:*:*",
+      "description": "Bundled inside Electron 44.13.0 (desktop 1.18.2 + this change); not an npm package",
       "properties": [
         {
           "name": "picvision:runtime:addedManually",
@@ -24074,7 +24074,7 @@
       "name": "chromium",
       "version": "152.0.7977.169",
       "cpe": "cpe:2.3:a:google:chrome:152.0.7977.169:*:*:*:*:*:*:*",
-      "description": "Bundled inside Electron 44.12.2 (desktop 1.18.2 + this change); not an npm package",
+      "description": "Bundled inside Electron 44.13.0 (desktop 1.18.2 + this change); not an npm package",
       "properties": [
         {
           "name": "picvision:runtime:addedManually",
@@ -24098,13 +24098,13 @@
         "posthog-node@5.51.6",
         "@vitejs/plugin-react@4.7.0",
         "concurrently@9.2.5",
-        "electron@44.12.2",
+        "electron@44.13.0",
         "electron-builder@26.18.1",
         "eslint@10.15.0",
         "globals@17.12.0",
         "react@18.3.1",
         "react-dom@18.3.1",
-        "vite@6.4.5",
+        "vite@6.4.6",
         "wait-on@8.0.5"
       ]
     },
@@ -24137,7 +24137,7 @@
         "debug@4.4.3",
         "gensync@1.0.0-beta.2",
         "json5@2.2.3",
-        "semver@6.3.1"
+        "semver@6.3.2"
       ]
     },
     {
@@ -24157,7 +24157,7 @@
         "@babel/helper-validator-option@7.29.7",
         "browserslist@4.28.8",
         "lru-cache@5.1.1",
-        "semver@6.3.1"
+        "semver@6.3.2"
       ]
     },
     {
@@ -24348,7 +24348,7 @@
         "env-paths@3.0.0",
         "graceful-fs@4.2.11",
         "progress@2.0.3",
-        "semver@7.8.5",
+        "semver@7.8.6",
         "sumchecker@3.0.1",
         "undici@7.30.2"
       ]
@@ -24358,7 +24358,7 @@
       "dependsOn": []
     },
     {
-      "ref": "semver@7.8.5",
+      "ref": "semver@7.8.6",
       "dependsOn": []
     },
     {
@@ -24855,7 +24855,7 @@
     {
       "ref": "@vitejs/plugin-react@4.7.0",
       "dependsOn": [
-        "vite@6.4.5",
+        "vite@6.4.6",
         "@babel/core@7.29.7",
         "@babel/plugin-transform-react-jsx-self@7.29.7",
         "@babel/plugin-transform-react-jsx-source@7.29.7",
@@ -25277,7 +25277,7 @@
         "dot-prop@9.0.0",
         "env-paths@3.0.0",
         "json-schema-typed@8.0.2",
-        "semver@7.8.5",
+        "semver@7.8.6",
         "uint8array-extras@1.5.0"
       ]
     },
@@ -25286,7 +25286,7 @@
       "dependsOn": []
     },
     {
-      "ref": "semver@7.8.5",
+      "ref": "semver@7.8.6",
       "dependsOn": []
     },
     {
@@ -25465,12 +25465,12 @@
       ]
     },
     {
-      "ref": "electron@44.12.2",
+      "ref": "electron@44.13.0",
       "dependsOn": [
         "@electron-internal/extract-zip@1.0.5",
         "@electron/get@5.1.0",
         "@types/node@24.13.3",
-        "electron-bundled-nodejs@24.23.0",
+        "electron-bundled-nodejs@24.24.0",
         "electron-bundled-chromium@152.0.7977.169"
       ]
     },
@@ -26647,7 +26647,7 @@
       ]
     },
     {
-      "ref": "semver@6.3.1",
+      "ref": "semver@6.3.2",
       "dependsOn": []
     },
     {
@@ -26685,11 +26685,11 @@
     {
       "ref": "simple-update-notifier@2.0.0",
       "dependsOn": [
-        "semver@7.8.5"
+        "semver@7.8.6"
       ]
     },
     {
-      "ref": "semver@7.8.5",
+      "ref": "semver@7.8.6",
       "dependsOn": []
     },
     {
@@ -26897,7 +26897,7 @@
       "dependsOn": []
     },
     {
-      "ref": "vite@6.4.5",
+      "ref": "vite@6.4.6",
       "dependsOn": [
         "@types/node@24.13.3",
         "jiti@2.7.0",
@@ -26996,6 +26996,14 @@
     },
     {
       "ref": "yocto-queue@0.1.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "electron-bundled-nodejs@24.24.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "electron-bundled-chromium@152.0.7977.169",
       "dependsOn": []
     }
   ]

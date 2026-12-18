@@ -1,7 +1,50 @@
 # Dependency inventory & vulnerability scan
 
-- **Scanned:** 2026-12-10, every component at its `main` (pic-vision `1bf4199`, console `6364560`, share app `625f7d9`, website `489a391`)
-- **Previous scans:** 2026-11-16 and 2026-10-22 (kept below)
+- **Scanned:** 2026-12-18, every component at its `main` (pic-vision `83d3fc2`, console `e7eb225`, share app `e65eccb`, website `489a391`)
+- **Previous scans:** 2026-12-10, 2026-11-16 and 2026-10-22 (kept below)
+
+## 2026-12-18 scan
+
+Same tools and scope as 2026-12-10. The 12-10 fix branches were never merged, so
+their findings were still on `main`; they were replayed onto current `main` and the
+fixes below added on top.
+
+| Component | Critical | High | Moderate | After the fixes (branches, not merged) |
+|---|---:|---:|---:|---|
+| Python pipeline (64 packages) | 0 | 0 | 0 | — |
+| Desktop: ships | 0 | 0 | 1 | **0**: `semver` 7.8.6 (lock only) |
+| Desktop: bundled Electron 44.11.3 (Node 24.22.2) | — | — | — | **Electron 44.13.0** (Node 24.24.0, Chromium unchanged): picks up the Node 11-11 and 12-09 security releases |
+| Desktop: build only | 2 | 1 | 12 | **`vite` 6.4.6** and `cross-spawn` 7.1.2 (`npm audit fix`); left: `tar` high and 12 moderate (electron-builder major) |
+| Console: production | 0 | 1 | 2 | **0**: 12-10 `dompurify` override, plus `semver` floors |
+| Orchestrator: runtime / build | 0 / 0 | 0 / 3 | 0 / 0 | build **0**: 12-10 wrangler 4.171.1 (fixes `ws`, GHSA-37g9-w4hg-h9qr) |
+| Share app: production | 0 | 0 | 2 | **0**: `semver` floors |
+| Website: production | 0 | 1 | 2 | **0**: 12-10 `dompurify` override, plus `semver` floors |
+
+New advisories since 12-10:
+
+- **`vite` < 6.4.6, GHSA-p4f5-76q4-ffq7 (critical, published 12-16):** remote code
+  execution through the **dev server**, only when it listens on the network. The desktop's
+  `vite.config.js` sets `server.host: true`, so `npm run dev` was reachable from the LAN and
+  Tailscale. Not in any shipped app (the release build loads files, no server). Fixed in
+  6.4.6 (released 11-09).
+- **`semver`, GHSA-rfgr-cjwv-66j6 (moderate, published 12-15):** slow parsing of very long
+  version *ranges*. Only a problem when a program parses ranges sent by an outsider; ours
+  parse only their own fixed ranges (`next` > `sharp` / `styled-jsx`, `electron-store` > `conf`).
+  Fixed by lock bump / pnpm overrides to 6.3.2 and 7.8.6 (released 11-02).
+- **`ws` 8.x, GHSA-37g9-w4hg-h9qr (high):** orchestrator build tools only (wrangler's local
+  server); already fixed by the 12-10 wrangler bump.
+- The 12-10 "still open" Node 12-09 security release is now in Electron 44.13.0 (12-16).
+  44.13.1 and 44.13.2 have empty release notes and the same Chromium, so the oldest fixed
+  release was taken, as before.
+
+**Verified:** desktop `npm test` 489/489 with Electron 44.13.0 (installed binary reports
+node 24.24.0, chrome 152.0.7977.169) and `vite build`; console `pnpm test` 574/574;
+orchestrator `tsc`, `npm test` 240 pass / 3 skipped, `wrangler deploy --dry-run`;
+`opennextjs-cloudflare build` for console, share app and website. The installed-artifact
+gate (desktop release candidate on the operator's Mac) is still required before tagging.
+
+**Still open:** console/share/website build-only `shadcn` and `@opennextjs/cloudflare`
+chains (unchanged); desktop `tar` and 12 moderate (electron-builder major).
 
 ## 2026-12-10 scan
 
@@ -296,8 +339,8 @@ pnpm sbom --sbom-format cyclonedx --prod > <pic-vision>/sbom/sbom-<console|share
 > **Node.js** (`cpe:2.3:a:nodejs:node.js:<ver>`) and **Chromium** (`cpe:2.3:a:google:chrome:<ver>`), both
 > marked `picvision:runtime:addedManually=true`, edged under `electron@<ver>` in `sbom-desktop.cdx.json`
 > and under the app root in `sbom-desktop-runtime.cdx.json` (electron is dev-scoped, so absent there).
-> Get the versions for the installed Electron from <https://releases.electronjs.org/release/v44.12.2>
-> (currently Node 24.23.0, Chromium 152.0.7977.169). When you bump Electron, update these two versions.
+> Get the versions for the installed Electron from <https://releases.electronjs.org/release/v44.13.0>
+> (currently Node 24.24.0, Chromium 152.0.7977.169). When you bump Electron, update these two versions.
 
 Longer-term: `ultralytics` is the **retired YOLO path** (`CLAUDE.md`, Pipeline state). Removing it from
 `requirements.txt` would drop the pillow/torchvision/matplotlib surface entirely — then the `pillow`
